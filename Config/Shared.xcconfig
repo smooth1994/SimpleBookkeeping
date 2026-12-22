@@ -1,0 +1,16 @@
+// Use your own unique reverse-DNS ID and registered App Group for device builds.
+LEDGER_BUNDLE_ID = com.jianjizhang.simpleledger
+LEDGER_APP_GROUP = group.$(LEDGER_BUNDLE_ID)
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+SWIFT_VERSION = 5.0
+CODE_SIGN_STYLE = Automatic
+CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 1.0
+CLANG_ENABLE_MODULES = YES
+// CocoaPods 1.17 generates a temporary resources-to-copy file under PODS_ROOT.
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+COPY_PHASE_STRIP = NO
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES

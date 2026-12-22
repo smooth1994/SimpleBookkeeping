@@ -1,0 +1,210 @@
+import SnapKit
+import UIKit
+
+final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDelegate {
+    private var month = Date()
+    private var days: [(date: Date, entries: [LedgerEntry])] = []
+    private var loadTask: Task<Void, Never>?
+    private let table = UITableView(frame: .zero, style: .grouped)
+    private let summary = MonthCard()
+    private let count = UILabel("0 笔", size: 15, color: .secondaryLabel)
+    private let notice = UIButton(type: .system)
+    private var noticeEntry: LedgerEntry?
+    private let header = UIView()
+    private lazy var empty = EmptyMonth { [weak self] in self?.showHelp() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .canvas
+        let column = UIView()
+        view.addSubview(column)
+        column.snp.makeConstraints {
+            $0.verticalEdges.equalTo(view.safeAreaLayoutGuide)
+            $0.centerX.equalToSuperview()
+            $0.width.equalToSuperview().priority(999)
+            $0.width.lessThanOrEqualTo(660)
+        }
+        let brand = UIImageView(image: UIImage(named: "Brand"))
+        brand.layer.cornerRadius = 9
+        brand.clipsToBounds = true
+        column.addSubview(brand)
+        brand.snp.makeConstraints { $0.top.equalToSuperview().inset(14); $0.leading.equalToSuperview().inset(21); $0.size.equalTo(34) }
+        let title = UILabel("SimpleBookkeeping", size: 27, weight: .bold)
+        column.addSubview(title)
+        title.snp.makeConstraints { $0.leading.equalTo(brand.snp.trailing).offset(9); $0.centerY.equalTo(brand) }
+        let help = UIButton.symbol("questionmark.circle", label: "如何用图片记账", size: 21) { [weak self] in self?.showHelp() }
+        column.addSubview(help)
+        help.snp.makeConstraints { $0.centerY.equalTo(brand); $0.trailing.equalToSuperview().inset(11) }
+        let footer = makeFooter()
+        column.addSubview(footer)
+        footer.snp.makeConstraints { $0.horizontalEdges.bottom.equalToSuperview() }
+        let footerBackground = UIView()
+        footerBackground.backgroundColor = .paper
+        view.insertSubview(footerBackground, belowSubview: column)
+        footerBackground.snp.makeConstraints {
+            $0.horizontalEdges.bottom.equalToSuperview(); $0.top.equalTo(footer)
+        }
+        column.addSubview(table)
+        table.snp.makeConstraints {
+            $0.top.equalTo(brand.snp.bottom).offset(15)
+            $0.horizontalEdges.equalToSuperview()
+            $0.bottom.equalTo(footer.snp.top)
+        }
+        table.backgroundColor = .clear
+        table.separatorStyle = .none
+        table.sectionHeaderTopPadding = 0
+        table.sectionFooterHeight = 0.01
+        table.rowHeight = 72
+        table.register(LedgerCell.self, forCellReuseIdentifier: "entry")
+        table.dataSource = self
+        table.delegate = self
+        table.refreshControl = UIRefreshControl()
+        table.refreshControl?.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
+        makeHeader()
+        reload()
+    }
+
+    private func makeHeader() {
+        header.addSubview(summary)
+        summary.snp.makeConstraints { $0.top.equalToSuperview().inset(8); $0.horizontalEdges.equalToSuperview().inset(20) }
+        summary.onChoose = { [weak self] in self?.chooseMonth() }
+        summary.onShift = { [weak self] direction in
+            guard let self, let date = Calendar.ledger.date(byAdding: .month, value: direction, to: self.month) else { return }
+            self.changeMonth(date)
+        }
+        summary.update(date: month, entries: [])
+        let label = UILabel("账单明细", size: 21, weight: .bold)
+        header.addSubview(label)
+        label.snp.makeConstraints { $0.top.equalTo(summary.snp.bottom).offset(23); $0.leading.equalTo(summary) }
+        header.addSubview(count)
+        count.snp.makeConstraints { $0.trailing.equalTo(summary); $0.centerY.equalTo(label) }
+        header.addSubview(empty)
+        empty.snp.makeConstraints { $0.horizontalEdges.equalToSuperview(); $0.top.equalTo(label.snp.bottom).offset(12) }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutHeader()
+    }
+
+    private func layoutHeader() {
+        let size = CGSize(width: table.bounds.width, height: days.isEmpty ? 556 : 290)
+        guard size.width > 0, header.frame.size != size else { return }
+        header.frame.size = size
+        table.tableHeaderView = header
+    }
+
+    private func makeFooter() -> UIView {
+        let album = UIButton.ledger("从相册记账", icon: "photo.on.rectangle.angled") { [weak self] in self?.choosePhoto() }
+        let manual = UIButton.ledger("手动记", icon: "plus", primary: false) { [weak self] in self?.showEditor(LedgerEntry()) }
+        manual.snp.makeConstraints { $0.width.equalTo(112) }
+        let actions = UIStackView([album, manual], axis: .horizontal, spacing: 12)
+        let lock = UIImageView(image: UIImage(systemName: "lock.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11)))
+        lock.tintColor = .secondaryLabel
+        let tip = UIStackView([lock, UILabel("仅在本机识别，不保存原图", size: 12, color: .secondaryLabel)], axis: .horizontal, spacing: 6)
+        tip.alignment = .center
+        let tipHolder = UIView()
+        tipHolder.addSubview(tip)
+        tip.snp.makeConstraints { $0.centerX.verticalEdges.equalToSuperview() }
+        notice.backgroundColor = UIColor.action.withAlphaComponent(0.09)
+        notice.layer.cornerRadius = 13
+        notice.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        notice.titleLabel?.adjustsFontSizeToFitWidth = true
+        notice.isHidden = true
+        notice.snp.makeConstraints { $0.height.equalTo(44).priority(999) }
+        notice.addAction(UIAction { [weak self] _ in
+            guard let self, let entry = self.noticeEntry else { return }
+            self.showEditor(entry, editing: true)
+        }, for: .touchUpInside)
+        let stack = UIStackView([notice, actions, tipHolder], spacing: 12)
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 20, bottom: 9, trailing: 20)
+        return stack
+    }
+
+    func reload() {
+        guard isViewLoaded else { return }
+        loadTask?.cancel()
+        loadTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.table.refreshControl?.endRefreshing() }
+            do {
+                let items = try await LedgerStore.shared.entries(in: self.month)
+                guard !Task.isCancelled else { return }
+                let grouped = Dictionary(grouping: items) { Calendar.ledger.startOfDay(for: $0.date) }
+                self.days = grouped.keys.sorted(by: >).map { ($0, grouped[$0] ?? []) }
+                self.empty.isHidden = !items.isEmpty
+                self.count.text = "\(items.count) 笔"
+                self.summary.update(date: self.month, entries: items)
+                self.layoutHeader()
+                self.table.reloadData()
+            } catch {
+                if !Task.isCancelled { self.showError(error) }
+            }
+        }
+    }
+
+    private func changeMonth(_ date: Date) {
+        month = date
+        notice.isHidden = true
+        reload()
+        table.setContentOffset(.zero, animated: false)
+    }
+
+    private func chooseMonth() {
+        let screen = MonthChooser(selected: month) { [weak self] date in self?.changeMonth(date) }
+        let navigation = UINavigationController(rootViewController: screen)
+        navigation.sheetPresentationController?.detents = [.medium(), .large()]
+        present(navigation, animated: true)
+    }
+
+    private func showHelp() { present(UINavigationController(rootViewController: GuideView()), animated: true) }
+
+    func showEditor(_ entry: LedgerEntry, editing: Bool = false, review: Review? = nil) {
+        let editor = EntryEditor(entry: entry, editing: editing, review: review, onCancel: { [weak self] in
+            self?.dismiss(animated: true)
+        }, onSaved: { [weak self] saved in
+            self?.dismiss(animated: true)
+            self?.saved(saved, message: editing ? "已更新" : "已记账")
+        }, onDeleted: editing ? { [weak self] in
+            self?.dismiss(animated: true)
+            self?.notice.isHidden = true
+            self?.reload()
+        } : nil)
+        present(UINavigationController(rootViewController: editor), animated: true)
+    }
+
+    func saved(_ entry: LedgerEntry, message: String) {
+        changeMonth(entry.date)
+        noticeEntry = entry
+        notice.setTitle("✓  \(message)  \(entry.signedAmount)    查看 ›", for: .normal)
+        notice.isHidden = false
+        UIAccessibility.post(notification: .announcement, argument: notice.currentTitle)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            if self?.noticeEntry == entry { self?.notice.isHidden = true }
+        }
+    }
+
+    func numberOfSections(in tableView: UITableView) -> Int { days.count }
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { days[section].entries.count }
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "entry", for: indexPath) as! LedgerCell
+        let items = days[indexPath.section].entries
+        cell.update(items[indexPath.row], first: indexPath.row == 0, last: indexPath.row == items.count - 1)
+        return cell
+    }
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat { 40 }
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        let date = days[section].date
+        let prefix = Calendar.ledger.isDateInToday(date) ? "今天  " : (Calendar.ledger.isDateInYesterday(date) ? "昨天  " : "")
+        let text = date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).month().day().weekday())
+        let label = UILabel(prefix + text, size: 14, weight: .medium, color: .secondaryLabel)
+        let holder = UIView()
+        holder.addSubview(label)
+        label.snp.makeConstraints { $0.leading.equalToSuperview().inset(21); $0.centerY.equalToSuperview() }
+        return holder
+    }
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        showEditor(days[indexPath.section].entries[indexPath.row], editing: true)
+    }
+}

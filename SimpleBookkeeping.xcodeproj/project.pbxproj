@@ -1,0 +1,647 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		3E235A6A1E7E669B744AEEB1 /* Pods_LedgerDependencies_SimpleBookkeeping.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8483A69C9F5FEC85AF490CB5 /* Pods_LedgerDependencies_SimpleBookkeeping.framework */; };
+		5432E4B1D14E69BDD397CFCD /* Pods_SimpleBookkeepingTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E82AD5E17914E60A18AB9B9 /* Pods_SimpleBookkeepingTests.framework */; };
+		AA1000000000000000000001 /* SimpleBookkeepingShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000002 /* SimpleBookkeepingShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		FD853040DB721DCE6FCBEE95 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA1100000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA9000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA5000000000000000000002;
+			remoteInfo = SimpleBookkeepingShare;
+		};
+		AA1100000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA9000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA5000000000000000000001;
+			remoteInfo = SimpleBookkeeping;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA1200000000000000000001 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				AA1000000000000000000001 /* SimpleBookkeepingShare.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		090DD8A25ECEA0815ED29BFB /* Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeepingShare/Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig"; sourceTree = "<group>"; };
+		0C4DB1DF61788CBA0645AE7F /* Pods-SimpleBookkeepingTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SimpleBookkeepingTests.release.xcconfig"; path = "Target Support Files/Pods-SimpleBookkeepingTests/Pods-SimpleBookkeepingTests.release.xcconfig"; sourceTree = "<group>"; };
+		293A9696D11EC263AEFB419C /* Pods-SimpleBookkeepingTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SimpleBookkeepingTests.debug.xcconfig"; path = "Target Support Files/Pods-SimpleBookkeepingTests/Pods-SimpleBookkeepingTests.debug.xcconfig"; sourceTree = "<group>"; };
+		5CBD4FA7924A6D9E0B2A4BF1 /* Pods-LedgerDependencies-SimpleBookkeepingShare.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeepingShare.debug.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeepingShare/Pods-LedgerDependencies-SimpleBookkeepingShare.debug.xcconfig"; sourceTree = "<group>"; };
+		788F8FABCE41AC8262BE5FF7 /* Pods-LedgerDependencies-SimpleBookkeeping.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeeping.debug.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping.debug.xcconfig"; sourceTree = "<group>"; };
+		8483A69C9F5FEC85AF490CB5 /* Pods_LedgerDependencies_SimpleBookkeeping.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_LedgerDependencies_SimpleBookkeeping.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E82AD5E17914E60A18AB9B9 /* Pods_SimpleBookkeepingTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_SimpleBookkeepingTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA2000000000000000000001 /* SimpleBookkeeping.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SimpleBookkeeping.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA2000000000000000000002 /* SimpleBookkeepingShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = SimpleBookkeepingShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA2000000000000000000003 /* SimpleBookkeepingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SimpleBookkeepingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA2000000000000000000004 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		AA2000000000000000000005 /* Ledger.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ledger.entitlements; sourceTree = "<group>"; };
+		E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_LedgerDependencies_SimpleBookkeepingShare.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F970DCAD475C5271A7D13522 /* Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA2100000000000000000001 /* Exceptions for "App" folder in "SimpleBookkeeping" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA5000000000000000000001 /* SimpleBookkeeping */;
+		};
+		AA2100000000000000000002 /* Exceptions for "Share" folder in "SimpleBookkeepingShare" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = AA5000000000000000000002 /* SimpleBookkeepingShare */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		AA2200000000000000000001 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA2100000000000000000001 /* Exceptions for "App" folder in "SimpleBookkeeping" target */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AA2200000000000000000002 /* Share */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				AA2100000000000000000002 /* Exceptions for "Share" folder in "SimpleBookkeepingShare" target */,
+			);
+			path = Share;
+			sourceTree = "<group>";
+		};
+		AA2200000000000000000003 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AA2200000000000000000004 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AA3000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E235A6A1E7E669B744AEEB1 /* Pods_LedgerDependencies_SimpleBookkeeping.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA3000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD853040DB721DCE6FCBEE95 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA3000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5432E4B1D14E69BDD397CFCD /* Pods_SimpleBookkeepingTests.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA4000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				AA2200000000000000000001 /* App */,
+				AA2200000000000000000002 /* Share */,
+				AA2200000000000000000003 /* Shared */,
+				AA2200000000000000000004 /* Tests */,
+				AA4000000000000000000003 /* Config */,
+				AA4000000000000000000002 /* Products */,
+				F722CFCEC2D173FECEC70A7F /* Pods */,
+				E79D0B103D7781D40889B6F1 /* Frameworks */,
+			);
+			sourceTree = "<group>";
+		};
+		AA4000000000000000000002 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AA2000000000000000000001 /* SimpleBookkeeping.app */,
+				AA2000000000000000000002 /* SimpleBookkeepingShare.appex */,
+				AA2000000000000000000003 /* SimpleBookkeepingTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA4000000000000000000003 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				AA2000000000000000000004 /* Shared.xcconfig */,
+				AA2000000000000000000005 /* Ledger.entitlements */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		E79D0B103D7781D40889B6F1 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				8483A69C9F5FEC85AF490CB5 /* Pods_LedgerDependencies_SimpleBookkeeping.framework */,
+				E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */,
+				9E82AD5E17914E60A18AB9B9 /* Pods_SimpleBookkeepingTests.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		F722CFCEC2D173FECEC70A7F /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				788F8FABCE41AC8262BE5FF7 /* Pods-LedgerDependencies-SimpleBookkeeping.debug.xcconfig */,
+				F970DCAD475C5271A7D13522 /* Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig */,
+				5CBD4FA7924A6D9E0B2A4BF1 /* Pods-LedgerDependencies-SimpleBookkeepingShare.debug.xcconfig */,
+				090DD8A25ECEA0815ED29BFB /* Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig */,
+				293A9696D11EC263AEFB419C /* Pods-SimpleBookkeepingTests.debug.xcconfig */,
+				0C4DB1DF61788CBA0645AE7F /* Pods-SimpleBookkeepingTests.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AA5000000000000000000001 /* SimpleBookkeeping */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA8000000000000000000002 /* Build configuration list for PBXNativeTarget "SimpleBookkeeping" */;
+			buildPhases = (
+				889BA32409740F82DB33F492 /* [CP] Check Pods Manifest.lock */,
+				AA3100000000000000000001 /* Sources */,
+				AA3000000000000000000001 /* Frameworks */,
+				AA3200000000000000000001 /* Resources */,
+				AA1200000000000000000001 /* Embed App Extensions */,
+				DB6AC765767FBFDFEBEDA2A6 /* [CP] Copy Pods Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA6000000000000000000001 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AA2200000000000000000001 /* App */,
+				AA2200000000000000000003 /* Shared */,
+			);
+			name = SimpleBookkeeping;
+			productName = SimpleBookkeeping;
+			productReference = AA2000000000000000000001 /* SimpleBookkeeping.app */;
+			productType = "com.apple.product-type.application";
+		};
+		AA5000000000000000000002 /* SimpleBookkeepingShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA8000000000000000000003 /* Build configuration list for PBXNativeTarget "SimpleBookkeepingShare" */;
+			buildPhases = (
+				0CF5E100394FBBDA3F10DDF9 /* [CP] Check Pods Manifest.lock */,
+				AA3100000000000000000002 /* Sources */,
+				AA3000000000000000000002 /* Frameworks */,
+				AA3200000000000000000002 /* Resources */,
+				A9252840CDAC329B5A2DA5EA /* [CP] Copy Pods Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA2200000000000000000002 /* Share */,
+				AA2200000000000000000003 /* Shared */,
+			);
+			name = SimpleBookkeepingShare;
+			productName = SimpleBookkeepingShare;
+			productReference = AA2000000000000000000002 /* SimpleBookkeepingShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		AA5000000000000000000003 /* SimpleBookkeepingTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA8000000000000000000004 /* Build configuration list for PBXNativeTarget "SimpleBookkeepingTests" */;
+			buildPhases = (
+				08299B03D1E36336032A5FB6 /* [CP] Check Pods Manifest.lock */,
+				AA3100000000000000000003 /* Sources */,
+				AA3000000000000000000003 /* Frameworks */,
+				AA3200000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AA6000000000000000000002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				AA2200000000000000000004 /* Tests */,
+			);
+			name = SimpleBookkeepingTests;
+			productName = SimpleBookkeepingTests;
+			productReference = AA2000000000000000000003 /* SimpleBookkeepingTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA9000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					AA5000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+						};
+					};
+					AA5000000000000000000002 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = {
+								enabled = 1;
+							};
+						};
+					};
+					AA5000000000000000000003 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = AA5000000000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = AA8000000000000000000001 /* Build configuration list for PBXProject "SimpleBookkeeping" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				Base,
+			);
+			mainGroup = AA4000000000000000000001;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AA4000000000000000000002 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AA5000000000000000000001 /* SimpleBookkeeping */,
+				AA5000000000000000000002 /* SimpleBookkeepingShare */,
+				AA5000000000000000000003 /* SimpleBookkeepingTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AA3200000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA3200000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA3200000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		08299B03D1E36336032A5FB6 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-SimpleBookkeepingTests-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		0CF5E100394FBBDA3F10DDF9 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-LedgerDependencies-SimpleBookkeepingShare-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		889BA32409740F82DB33F492 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-LedgerDependencies-SimpleBookkeeping-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		A9252840CDAC329B5A2DA5EA /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-LedgerDependencies-SimpleBookkeepingShare/Pods-LedgerDependencies-SimpleBookkeepingShare-resources-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Copy Pods Resources";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-LedgerDependencies-SimpleBookkeepingShare/Pods-LedgerDependencies-SimpleBookkeepingShare-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-LedgerDependencies-SimpleBookkeepingShare/Pods-LedgerDependencies-SimpleBookkeepingShare-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		DB6AC765767FBFDFEBEDA2A6 /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping-resources-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Copy Pods Resources";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AA3100000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA3100000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AA3100000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AA6000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA5000000000000000000002 /* SimpleBookkeepingShare */;
+			targetProxy = AA1100000000000000000001 /* PBXContainerItemProxy */;
+		};
+		AA6000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA5000000000000000000001 /* SimpleBookkeeping */;
+			targetProxy = AA1100000000000000000002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AA7000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA2000000000000000000004 /* Shared.xcconfig */;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AA7000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = AA2000000000000000000004 /* Shared.xcconfig */;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AA7000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 788F8FABCE41AC8262BE5FF7 /* Pods-LedgerDependencies-SimpleBookkeeping.debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		AA7000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F970DCAD475C5271A7D13522 /* Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		AA7000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5CBD4FA7924A6D9E0B2A4BF1 /* Pods-LedgerDependencies-SimpleBookkeepingShare.debug.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		AA7000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 090DD8A25ECEA0815ED29BFB /* Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID).share";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		AA7000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 293A9696D11EC263AEFB419C /* Pods-SimpleBookkeepingTests.debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SimpleBookkeeping.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SimpleBookkeeping";
+			};
+			name = Debug;
+		};
+		AA7000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0C4DB1DF61788CBA0645AE7F /* Pods-SimpleBookkeepingTests.release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SimpleBookkeeping.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/SimpleBookkeeping";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AA8000000000000000000001 /* Build configuration list for PBXProject "SimpleBookkeeping" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7000000000000000000001 /* Debug */,
+				AA7000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA8000000000000000000002 /* Build configuration list for PBXNativeTarget "SimpleBookkeeping" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7000000000000000000003 /* Debug */,
+				AA7000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA8000000000000000000003 /* Build configuration list for PBXNativeTarget "SimpleBookkeepingShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7000000000000000000005 /* Debug */,
+				AA7000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA8000000000000000000004 /* Build configuration list for PBXNativeTarget "SimpleBookkeepingTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA7000000000000000000007 /* Debug */,
+				AA7000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA9000000000000000000001 /* Project object */;
+}
