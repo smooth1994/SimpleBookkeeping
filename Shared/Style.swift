@@ -84,16 +84,28 @@ extension UIButton {
 }
 
 extension UIViewController {
+    func presentFullScreen(_ controller: UIViewController, animated: Bool = true, completion: (() -> Void)? = nil) {
+        controller.modalPresentationStyle = .fullScreen
+        present(controller, animated: animated, completion: completion)
+    }
+
     func showError(_ error: Error, completion: (() -> Void)? = nil) {
         let message = (error as? LedgerError)?.localizedDescription ?? LedgerError.storage.localizedDescription
         let alert = UIAlertController(title: "SimpleBookkeeping", message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "知道了", style: .default) { _ in completion?() })
-        present(alert, animated: true)
+        presentFullScreen(alert)
     }
 }
 
 final class ScanProgress: UIView {
-    init() {
+    private let status = UILabel("正在识别账单…", size: 17, weight: .semibold)
+    var onCancel: (() -> Void)?
+
+    func setProgress(_ current: Int, total: Int) {
+        status.text = "正在识别第 \(current) / \(total) 张"
+    }
+
+    init(cancellable: Bool = false) {
         super.init(frame: .zero)
         backgroundColor = UIColor.black.withAlphaComponent(0.18)
         let card = UIView()
@@ -104,12 +116,43 @@ final class ScanProgress: UIView {
         let spinner = UIActivityIndicatorView(style: .medium)
         spinner.color = .action
         spinner.startAnimating()
-        let stack = UIStackView([spinner, UILabel("正在识别账单…", size: 17, weight: .semibold),
+        let stack = UIStackView([spinner, status,
                                  UILabel("在本机处理，不上传图片", size: 13, color: .secondaryLabel)], spacing: 15)
+        if cancellable {
+            let cancel = UIButton(type: .system)
+            cancel.setTitle("取消识别", for: .normal)
+            cancel.addAction(UIAction { [weak self] _ in self?.onCancel?() }, for: .touchUpInside)
+            stack.addArrangedSubview(cancel)
+        }
         stack.alignment = .center
         card.addSubview(stack)
         stack.snp.makeConstraints { $0.edges.equalToSuperview().inset(30) }
         accessibilityViewIsModal = true
     }
     required init?(coder: NSCoder) { fatalError("Use init()") }
+}
+
+final class TotalsView: UIStackView {
+    private let expense = UILabel("", size: 14)
+    private let income = UILabel("", size: 14, color: .action)
+
+    init() {
+        super.init(frame: .zero)
+        spacing = 18
+        for (title, amount) in [("支出", expense), ("收入", income)] {
+            let label = UILabel(title, size: 13, color: .secondaryLabel)
+            label.setContentCompressionResistancePriority(.required, for: .horizontal)
+            amount.fitAmount(14)
+            let pair = UIStackView([label, amount], axis: .horizontal, spacing: 5)
+            pair.alignment = .firstBaseline
+            addArrangedSubview(pair)
+        }
+        distribution = .fillProportionally
+    }
+    required init(coder: NSCoder) { fatalError("Use init()") }
+
+    func update(_ totals: LedgerTotals) {
+        expense.text = "¥" + Money.string(totals.expense)
+        income.text = "¥" + Money.string(totals.income)
+    }
 }

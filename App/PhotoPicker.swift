@@ -3,32 +3,52 @@ import SnapKit
 
 extension LedgerHome: PHPickerViewControllerDelegate {
     func choosePhoto() {
-        // The system picker grants access only to the selected image.
+        // The system picker grants access only to the selected images.
         var config = PHPickerConfiguration()
         config.filter = .images
-        config.selectionLimit = 1
+        config.selectionLimit = 0
+        config.selection = .ordered
         config.preferredAssetRepresentationMode = .current
         let picker = PHPickerViewController(configuration: config)
         picker.delegate = self
-        present(picker, animated: true)
+        presentFullScreen(picker)
     }
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true) { [weak self] in
-            guard let self, let provider = results.first?.itemProvider else { return }
-            let progress = ScanProgress()
+            guard let self, !results.isEmpty else { return }
+            let providers = results.map(\.itemProvider)
+            let progress = ScanProgress(cancellable: providers.count > 1)
             self.view.addSubview(progress)
             progress.snp.makeConstraints { $0.edges.equalToSuperview() }
-            Task {
-                defer { progress.removeFromSuperview() }
+            let scan = Task {
+                defer {
+                    progress.onCancel = nil
+                    progress.removeFromSuperview()
+                }
                 do {
-                    let data = try await ReceiptScanner.imageData(from: provider)
+                    if providers.count > 1 {
+                        let batch = try await ReceiptScanner.reviewPhotos(providers) { current in
+                            progress.setProgress(current, total: providers.count)
+                        }
+                        try Task.checkCancellation()
+                        self.showBatch(batch)
+                        return
+                    }
+                    let data = try await ReceiptScanner.imageData(from: providers[0])
                     switch try await ReceiptScanner.importImage(data) {
+                    case .batch(let batch): self.showBatch(batch)
                     case .recorded(let entry): self.saved(entry, message: "已自动记账")
                     case .duplicate(let entry): self.saved(entry, message: "已记过，未重复添加")
                     case .review(let draft): self.showEditor(draft.entry, review: draft)
                     }
-                } catch { self.showError(error) }
+                } catch {
+                    if !Task.isCancelled { self.showError(error) }
+                }
+            }
+            progress.onCancel = { [weak progress] in
+                scan.cancel()
+                progress?.removeFromSuperview()
             }
         }
     }

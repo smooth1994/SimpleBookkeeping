@@ -27,8 +27,8 @@ enum Category: String, CaseIterable, Codable {
         let keywords: [(Category, [String])] = [
             (.refund, ["退款成功", "退款到账", "收到退款"]),
             (.salary, ["工资", "薪资", "薪酬"]),
-            (.dining, ["餐", "饭", "茶饮", "奶茶", "咖啡", "面馆", "外卖", "食堂", "烘焙", "汉堡", "火锅", "小吃", "瑞幸", "星巴克", "麦当劳", "肯德基"]),
-            (.transit, ["地铁", "打车", "出行", "滴滴", "公交", "加油", "停车", "铁路", "单车", "高铁"]),
+            (.dining, ["餐", "饭", "茶饮", "奶茶", "咖啡", "面馆", "外卖", "食堂", "烘焙", "汉堡", "火锅", "小吃", "烧腊", "瑞幸", "星巴克", "麦当劳", "肯德基"]),
+            (.transit, ["地铁", "轨道交通", "打车", "出行", "滴滴", "公交", "加油", "停车", "铁路", "单车", "高铁"]),
             (.health, ["医", "药房", "药店", "诊所"]),
             (.daily, ["物业", "电费", "水费", "燃气", "话费", "宽带", "房租"]),
             (.leisure, ["电影", "游戏", "会员", "音乐", "娱乐"]),
@@ -51,6 +51,33 @@ struct LedgerEntry: Identifiable, Codable, Equatable {
 
     var title: String { merchant.isEmpty ? category.rawValue : merchant }
     var signedAmount: String { (direction == .expense ? "−" : "+") + "¥" + Money.string(cents) }
+}
+
+struct LedgerTotals {
+    private(set) var expense: Int64 = 0
+    private(set) var income: Int64 = 0
+
+    init(_ entries: [LedgerEntry]) {
+        for entry in entries {
+            switch entry.direction {
+            case .expense: expense += entry.cents
+            case .income: income += entry.cents
+            }
+        }
+    }
+}
+
+struct LedgerDay {
+    let date: Date
+    let entries: [LedgerEntry]
+    var totals: LedgerTotals { LedgerTotals(entries) }
+
+    static func group(_ entries: [LedgerEntry]) -> [LedgerDay] {
+        let calendar = Calendar.ledger
+        return Dictionary(grouping: entries) { calendar.startOfDay(for: $0.date) }
+            .map { LedgerDay(date: $0.key, entries: $0.value) }
+            .sorted { $0.date > $1.date }
+    }
 }
 
 enum Money {

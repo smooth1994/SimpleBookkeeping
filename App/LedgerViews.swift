@@ -2,6 +2,8 @@ import SnapKit
 import UIKit
 
 final class MonthCard: UIView {
+    var onExpense: (() -> Void)?
+    private let expenseButton = UIButton(type: .custom)
     var onChoose: (() -> Void)?
     var onShift: ((Int) -> Void)?
     private let month = UIButton(type: .system)
@@ -50,6 +52,23 @@ final class MonthCard: UIView {
         expense.snp.makeConstraints {
             $0.top.equalTo(label.snp.bottom).offset(1); $0.leading.equalTo(month); $0.trailing.equalToSuperview().inset(47)
         }
+        let arrow = UIImageView(image: UIImage(systemName: "chevron.right",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
+        arrow.tintColor = .white.withAlphaComponent(0.9)
+        addSubview(arrow)
+        arrow.snp.makeConstraints { $0.leading.equalTo(label.snp.trailing).offset(2); $0.centerY.equalTo(label) }
+        addSubview(expenseButton)
+        expenseButton.snp.makeConstraints {
+            $0.top.equalTo(label).offset(-6)
+            $0.bottom.equalTo(expense).offset(4)
+            $0.horizontalEdges.equalToSuperview().inset(12)
+        }
+        label.isAccessibilityElement = false
+        expense.isAccessibilityElement = false
+        expenseButton.accessibilityLabel = "月支出"
+        expenseButton.accessibilityHint = "查看支出分类和明细"
+        expenseButton.accessibilityIdentifier = "monthlyExpense"
+        expenseButton.addAction(UIAction { [weak self] _ in self?.onExpense?() }, for: .touchUpInside)
         let divider = UIView()
         divider.backgroundColor = .white.withAlphaComponent(0.24)
         addSubview(divider)
@@ -70,12 +89,39 @@ final class MonthCard: UIView {
     func update(date: Date, entries: [LedgerEntry]) {
         let calendar = Calendar.ledger
         month.setTitle("\(calendar.component(.year, from: date)) 年 \(calendar.component(.month, from: date)) 月", for: .normal)
-        let out = entries.filter { $0.direction == .expense }.reduce(Int64(0)) { $0 + $1.cents }
-        let received = entries.filter { $0.direction == .income }.reduce(Int64(0)) { $0 + $1.cents }
-        expense.text = Money.string(out)
-        income.text = "¥" + Money.string(received)
-        balance.text = (received < out ? "−¥" : "¥") + Money.string(abs(received - out))
+        let totals = LedgerTotals(entries)
+        let balanceCents = totals.income - totals.expense
+        expense.text = Money.string(totals.expense)
+        expenseButton.accessibilityValue = Money.string(totals.expense) + "元"
+        income.text = "¥" + Money.string(totals.income)
+        balance.text = (balanceCents < 0 ? "−¥" : "¥") + Money.string(abs(balanceCents))
     }
+}
+
+final class DayHeader: UIView {
+    init(title: String, totals: LedgerTotals, width: CGFloat) {
+        super.init(frame: .zero)
+        let date = UILabel(title, size: 14, weight: .semibold)
+        let amounts = TotalsView()
+        amounts.update(totals)
+        let requiredWidth = date.intrinsicContentSize.width + amounts.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+        let inline = requiredWidth + 44 + 12 <= width
+        let stack = UIStackView([date, amounts], axis: inline ? .horizontal : .vertical, spacing: inline ? 12 : 5)
+        stack.alignment = inline ? .center : .leading
+        if inline {
+            date.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            amounts.setContentHuggingPriority(.required, for: .horizontal)
+            stack.insertArrangedSubview(UIView(), at: 1)
+            stack.setCustomSpacing(0, after: date)
+        }
+        addSubview(stack)
+        stack.snp.makeConstraints {
+            $0.horizontalEdges.equalToSuperview().inset(22)
+            $0.verticalEdges.equalToSuperview().inset(inline ? 15 : 12)
+        }
+        amounts.snp.makeConstraints { $0.width.lessThanOrEqualTo(stack) }
+    }
+    required init?(coder: NSCoder) { fatalError("Use init(title:totals:width:)") }
 }
 
 final class EmptyMonth: UIView {
@@ -90,7 +136,7 @@ final class EmptyMonth: UIView {
         button.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
         button.addAction(UIAction { _ in help() }, for: .touchUpInside)
         let stack = UIStackView([art, UILabel("这个月还没有账单", size: 17, weight: .semibold),
-                                 UILabel("选一张支付截图，自动记下这一笔", size: 15, color: .secondaryLabel), button], spacing: 9)
+                                 UILabel("选一张支付截图或收支明细，开始记账", size: 15, color: .secondaryLabel), button], spacing: 9)
         stack.alignment = .center
         addSubview(stack)
         stack.snp.makeConstraints { $0.edges.equalToSuperview().inset(UIEdgeInsets(top: 28, left: 0, bottom: 20, right: 0)) }
@@ -137,14 +183,7 @@ final class LedgerCell: UITableViewCell {
         if first { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
         if last { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
         card.layer.maskedCorners = corners
-        let tint: UIColor
-        switch entry.category {
-        case .dining: tint = UIColor(rgb: 0xD87629)
-        case .shopping: tint = UIColor(rgb: 0xC25769)
-        case .transit, .daily: tint = UIColor(rgb: 0x4780BC)
-        case .leisure, .health: tint = .systemPurple
-        default: tint = .action
-        }
+        let tint = entry.category.color
         circle.backgroundColor = tint.withAlphaComponent(0.12)
         icon.image = UIImage(systemName: entry.category.symbol)
         icon.tintColor = tint
@@ -153,5 +192,21 @@ final class LedgerCell: UITableViewCell {
         detail.text = [time, entry.merchant.isEmpty ? "" : entry.category.rawValue, entry.note].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         amount.text = entry.signedAmount
         amount.textColor = entry.direction == .income ? .action : .ink
+    }
+}
+
+extension Category {
+    var color: UIColor {
+        switch self {
+        case .dining: return UIColor(rgb: 0xE58B39)
+        case .shopping: return UIColor(rgb: 0xCF617D)
+        case .transit: return UIColor(rgb: 0x509BE0)
+        case .daily: return UIColor(rgb: 0x20A78B)
+        case .leisure: return UIColor(rgb: 0x9473D4)
+        case .health: return UIColor(rgb: 0xDC6353)
+        case .salary: return UIColor(rgb: 0x83B347)
+        case .refund: return UIColor(rgb: 0x39B3BD)
+        case .other: return UIColor(rgb: 0x82948C)
+        }
     }
 }

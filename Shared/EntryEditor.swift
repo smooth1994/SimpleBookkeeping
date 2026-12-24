@@ -3,8 +3,10 @@ import UIKit
 
 /// Used by both the photo picker and the share extension. No separate draft is persisted.
 final class EntryEditor: UIViewController {
+    private let store: LedgerStore
     private var entry: LedgerEntry
     private let updatingEntry: Bool
+    private let draftOnly: Bool
     private let review: Review?
     private let onCancel: () -> Void
     private let onSaved: (LedgerEntry) -> Void
@@ -17,11 +19,13 @@ final class EntryEditor: UIViewController {
     private let category = UIButton(type: .system)
     private let scroll = UIScrollView()
 
-    init(entry: LedgerEntry, editing: Bool = false, review: Review? = nil,
-         onCancel: @escaping () -> Void, onSaved: @escaping (LedgerEntry) -> Void,
+    init(entry: LedgerEntry, editing: Bool = false, draftOnly: Bool = false, review: Review? = nil,
+         store: LedgerStore = .shared, onCancel: @escaping () -> Void, onSaved: @escaping (LedgerEntry) -> Void,
          onDeleted: (() -> Void)? = nil) {
+        self.store = store
         self.entry = entry
         self.updatingEntry = editing
+        self.draftOnly = draftOnly
         self.review = review
         self.onCancel = onCancel
         self.onSaved = onSaved
@@ -36,7 +40,7 @@ final class EntryEditor: UIViewController {
         view.tintColor = .action
         title = updatingEntry ? "编辑账单" : (review == nil ? "手动记账" : "核对账单")
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "取消", style: .plain, target: self, action: #selector(cancel))
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "保存", style: .done, target: self, action: #selector(save))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: draftOnly ? "完成" : "保存", style: .done, target: self, action: #selector(save))
         scroll.keyboardDismissMode = .interactive
         view.addSubview(scroll)
         scroll.snp.makeConstraints {
@@ -54,6 +58,7 @@ final class EntryEditor: UIViewController {
         amount.placeholder = "0.00"
         amount.text = entry.cents > 0 ? Money.string(entry.cents, grouped: false) : nil
         amount.accessibilityLabel = "金额"
+        amount.accessibilityIdentifier = "entryAmount"
         amount.keyboardType = .decimalPad
         amount.font = .rounded(34)
         amount.textColor = .ink
@@ -154,7 +159,7 @@ final class EntryEditor: UIViewController {
     @objc private func showPreview() {
         guard let image = review?.preview else { return }
         let screen = ImagePreview(image: image)
-        present(UINavigationController(rootViewController: screen), animated: true)
+        presentFullScreen(UINavigationController(rootViewController: screen))
     }
 
     @objc private func cancel() { onCancel() }
@@ -174,11 +179,12 @@ final class EntryEditor: UIViewController {
         entry.note = note.text ?? ""
         entry.date = date.date
         entry.direction = direction.selectedSegmentIndex == 0 ? .expense : .income
+        if draftOnly { onSaved(entry); return }
         setBusy(true)
         Task {
             defer { setBusy(false) }
             do {
-                switch try await LedgerStore.shared.save(entry, editing: updatingEntry) {
+                switch try await store.save(entry, editing: updatingEntry) {
                 case .saved(let saved): onSaved(saved)
                 case .duplicate(let existing): onSaved(existing)
                 case .similar: break // Only automatic saves check for similar records.
@@ -201,16 +207,16 @@ final class EntryEditor: UIViewController {
             Task {
                 defer { self.setBusy(false) }
                 do {
-                    try await LedgerStore.shared.delete(self.entry.id)
+                    try await self.store.delete(self.entry.id)
                     self.onDeleted?()
                 } catch { self.showError(error) }
             }
         })
-        present(prompt, animated: true)
+        presentFullScreen(prompt)
     }
 }
 
-private final class ImagePreview: UIViewController, UIScrollViewDelegate {
+final class ImagePreview: UIViewController, UIScrollViewDelegate {
     private let picture: UIImageView
     init(image: UIImage) {
         picture = UIImageView(image: image)

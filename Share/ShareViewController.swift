@@ -28,6 +28,11 @@ final class ShareViewController: UIViewController {
                 guard let provider else { throw LedgerError.unreadableImage }
                 let data = try await ReceiptScanner.imageData(from: provider)
                 switch try await ReceiptScanner.importImage(data) {
+                case .batch(let batch):
+                    let controller = BatchReviewController(batch: batch, onCancel: { [weak self] in
+                        self?.finish()
+                    }, onSaved: { [weak self] _ in self?.finish() })
+                    embed(UINavigationController(rootViewController: controller))
                 case .review(let review): showEditor(review.entry, review: review)
                 case .duplicate(let entry): summary(entry, duplicate: true)
                 case .recorded(let entry): summary(entry, duplicate: false)
@@ -66,13 +71,17 @@ final class ShareViewController: UIViewController {
         }, onSaved: { [weak self] _ in self?.finish() })
         let navigation = UINavigationController(rootViewController: editor)
         if review == nil {
-            present(navigation, animated: true)
+            presentFullScreen(navigation)
         } else {
-            addChild(navigation)
-            view.addSubview(navigation.view)
-            navigation.view.snp.makeConstraints { $0.edges.equalToSuperview() }
-            navigation.didMove(toParent: self)
+            embed(navigation)
         }
+    }
+
+    private func embed(_ navigation: UINavigationController) {
+        addChild(navigation)
+        view.addSubview(navigation.view)
+        navigation.view.snp.makeConstraints { $0.edges.equalToSuperview() }
+        navigation.didMove(toParent: self)
     }
 
     private func finish() { extensionContext?.completeRequest(returningItems: nil) }

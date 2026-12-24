@@ -51,13 +51,12 @@ final class LedgerStoreTests: XCTestCase {
         XCTAssertEqual(entries.count, 2)
     }
 
-    func testPhotoProviderAndVisionToDatabase() async throws {
-        let store = LedgerStore(file: file)
+    private func paymentImage() -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 950, height: 1200), format: format)
-        let image = renderer.image { context in
+        return renderer.image { context in
             UIColor.white.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 950, height: 1200))
             for (index, line) in ["支付成功", "实付金额  ¥ 38.50", "商户名称  松间咖啡", "交易时间  2025-05-03 12:31:02"].enumerated() {
@@ -66,7 +65,11 @@ final class LedgerStoreTests: XCTestCase {
                 ])
             }
         }
-        let provider = NSItemProvider(object: image)
+    }
+
+    func testPhotoProviderAndVisionToDatabase() async throws {
+        let store = LedgerStore(file: file)
+        let provider = NSItemProvider(object: paymentImage())
         let data = try await ReceiptScanner.imageData(from: provider)
         let result = try await ReceiptScanner.importImage(data, store: store)
         guard case let .recorded(entry) = result else {
@@ -80,5 +83,209 @@ final class LedgerStoreTests: XCTestCase {
         let again = try await ReceiptScanner.importImage(data, store: LedgerStore(file: file))
         guard case .duplicate(let existing) = again else { return XCTFail("同一张图片不应重复入账") }
         XCTAssertEqual(entry.id, existing.id)
+    }
+}
+
+extension LedgerStoreTests {
+    func testBatchPartialImportAndConcurrentRetry() async throws {
+        let app = LedgerStore(file: file), share = LedgerStore(file: file)
+        let now = try XCTUnwrap(Calendar.ledger.date(from: DateComponents(year: 2026, month: 12, day: 24)))
+        let drafts = ReceiptParser.parseList(["城市地铁 -3.00", "12月23日 19:25", "城市地铁 -3.00", "12月23日 08:53",
+                                              "小林 +6.00", "12月22日 18:46"].map { ReceiptLine(text: $0) }, now: now)
+        let initial = try await app.reviewBatch(drafts, imageKey: "statement")
+        XCTAssertEqual(Set(initial.compactMap(\.entry.fingerprint)).count, 3)
+        let first = try XCTUnwrap(initial.first?.entry)
+        let before = try await app.entries(in: first.date)
+        XCTAssertTrue(before.isEmpty)
+        var edited = first
+        edited.note = "晚班"
+        _ = try await app.saveBatch([edited])
+
+        let retry = try await share.reviewBatch(drafts, imageKey: "statement")
+        XCTAssertEqual(retry.map(\.recorded), [true, false, false])
+        XCTAssertEqual(retry.first?.entry.note, "晚班")
+        XCTAssertEqual(retry.map(\.selected), [false, false, true])
+        // Explicitly confirm the second fare despite its similarity to the first.
+        async let fromApp = app.saveBatch(initial.map(\.entry))
+        async let fromShare = share.saveBatch(retry.map(\.entry))
+        let results = try await [fromApp, fromShare]
+        XCTAssertEqual(results.flatMap { $0 }.count, 2)
+        let entries = try await share.entries(in: first.date)
+        XCTAssertEqual(entries.count, 3)
+        let days = LedgerDay.group(entries)
+        XCTAssertEqual(days.map(\.totals.expense), [600, 0])
+        XCTAssertEqual(days.map(\.totals.income), [0, 600])
+        XCTAssertEqual(entries.first?.note, "晚班")
+    }
+
+    func testBatchRejectsInvalidAmountBeforeSaving() async throws {
+        let store = LedgerStore(file: file)
+        let valid = LedgerEntry(cents: 500, fingerprint: "A:0")
+        do {
+            _ = try await store.saveBatch([valid, LedgerEntry(cents: 0, fingerprint: "A:1")])
+            XCTFail("不应保存无效金额")
+        } catch LedgerError.invalidAmount {}
+        let entries = try await store.entries(in: valid.date)
+        XCTAssertTrue(entries.isEmpty)
+    }
+
+    func testBatchRollsBackIfSecondInsertFails() async throws {
+        let store = LedgerStore(file: file)
+        let first = LedgerEntry(cents: 100, fingerprint: "A:0")
+        var conflict = first
+        conflict.fingerprint = "A:1"
+        do {
+            _ = try await store.saveBatch([first, conflict])
+            XCTFail("主键冲突应回滚整批记录")
+        } catch {
+            let entries = try await store.entries(in: first.date)
+            XCTAssertTrue(entries.isEmpty)
+        }
+    }
+
+    private func statementImage(rows: [(String, String, String)] = [
+        ("城市地铁", "-3.00", "12月23日 18:45"), ("小林转账", "+28.50", "12月23日 18:45")
+    ]) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 1100, height: 650), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1100, height: 650))
+            for (index, pair) in rows.enumerated() {
+                let y = 90 + index * 280
+                let style: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 54), .foregroundColor: UIColor.black]
+                (pair.0 as NSString).draw(at: CGPoint(x: 140, y: y), withAttributes: style)
+                (pair.1 as NSString).draw(at: CGPoint(x: 840, y: y), withAttributes: style)
+                (pair.2 as NSString).draw(at: CGPoint(x: 140, y: y + 92), withAttributes: style)
+            }
+        }
+    }
+
+    func testVisionStatementRequiresReviewBeforeSaving() async throws {
+        let store = LedgerStore(file: file)
+        let result = try await ReceiptScanner.importImage(XCTUnwrap(statementImage().pngData()), store: store)
+        guard case .batch(let batch) = result else { return XCTFail("多笔账单应先核对") }
+        XCTAssertEqual(batch.items.map(\.entry.cents), [300, 2850])
+        XCTAssertEqual(batch.items.map(\.entry.direction), [.expense, .income])
+        let date = try XCTUnwrap(batch.items.first?.entry.date)
+        let before = try await store.entries(in: date)
+        XCTAssertTrue(before.isEmpty)
+    }
+
+    @MainActor
+    func testOrderedPhotoSelectionWithDuplicateAndUnreadableImage() async throws {
+        let store = LedgerStore(file: file)
+        let payment = NSItemProvider(object: paymentImage())
+        let statement = NSItemProvider(object: statementImage())
+        let broken = NSItemProvider(item: Data([0, 1, 2]) as NSData, typeIdentifier: "public.png")
+        var steps: [Int] = []
+        let batch = try await ReceiptScanner.reviewPhotos([payment, broken, statement, payment], store: store) {
+            steps.append($0)
+        }
+        XCTAssertEqual(steps, [1, 2, 3, 4])
+        XCTAssertEqual(batch.photos.map(\.items.count), [1, 0, 2, 0])
+        XCTAssertEqual(batch.items.map(\.entry.cents), [3850, 300, 2850])
+        XCTAssertEqual(batch.photos.map { $0.preview != nil }, [true, false, true, false])
+        XCTAssertTrue(batch.photos[1].message?.contains("读取失败") == true)
+        XCTAssertTrue(batch.photos[3].message?.contains("第 1 张") == true)
+        let first = try XCTUnwrap(batch.items.first)
+        let pending = try await store.entries(in: first.entry.date)
+        XCTAssertTrue(pending.isEmpty)
+        let saved = try await store.saveBatch(batch.items.map(\.entry))
+        XCTAssertEqual(saved.count, 3)
+        let same = try await ReceiptScanner.imageData(from: payment)
+        guard case .duplicate(let recorded) = try await ReceiptScanner.importImage(same, store: store) else {
+            return XCTFail("批量保存的凭证不应被单张导入重复记账")
+        }
+        XCTAssertEqual(recorded.id, first.entry.id)
+        let repeated = try await ReceiptScanner.reviewPhotos([statement, payment], store: store) { _ in }
+        XCTAssertTrue(repeated.items.allSatisfy { $0.recorded && !$0.selected })
+    }
+
+    @MainActor
+    func testCancelMultiPhotoScanLeavesNoEntries() async throws {
+        let store = LedgerStore(file: file)
+        let providers = [NSItemProvider(object: paymentImage()), NSItemProvider(object: statementImage())]
+        let task = Task {
+            try await ReceiptScanner.reviewPhotos(providers, store: store) { step in
+                if step == 2 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        do {
+            _ = try await task.value
+            XCTFail("取消后不应进入核对页")
+        } catch is CancellationError {}
+        let month = try XCTUnwrap(Calendar.ledger.date(from: DateComponents(year: 2025, month: 5)))
+        let entries = try await store.entries(in: month)
+        XCTAssertTrue(entries.isEmpty)
+    }
+}
+
+extension LedgerStoreTests {
+    func testMeituanAndTransferScreenshotGroupsByPrintedDate() async throws {
+        let store = LedgerStore(file: file)
+        let image = statementImage(rows: [("美团外卖", "-23.50", "12月20日 19:23"), ("转账", "+58.00", "12月18日 15:05")])
+        let result = try await ReceiptScanner.importImage(XCTUnwrap(image.pngData()), store: store)
+        guard case .batch(let batch) = result else { return XCTFail("应识别两笔账单") }
+        let entries = try await store.saveBatch(batch.items.map(\.entry))
+        let december = try XCTUnwrap(entries.first?.date)
+        let days = LedgerDay.group(try await store.entries(in: december))
+        XCTAssertEqual(days.map { Calendar.ledger.component(.month, from: $0.date) }, [12, 12])
+        XCTAssertEqual(days.map { Calendar.ledger.component(.day, from: $0.date) }, [20, 18])
+        XCTAssertEqual(days.map(\.totals.expense), [2350, 0])
+        XCTAssertEqual(days.map(\.totals.income), [0, 5800])
+    }
+}
+
+final class ExpenseReportTests: XCTestCase {
+    func testMonthAndCategoryFiltersAndMerchantRanking() throws {
+        let calendar = Calendar.ledger
+        let start = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 1)))
+        let end = try XCTUnwrap(calendar.date(byAdding: .month, value: 1, to: start))
+        let last = end.addingTimeInterval(-1)
+        let rows = [
+            LedgerEntry(cents: 500, merchant: "商家甲", category: .dining, date: start),
+            LedgerEntry(cents: 1000, merchant: "商家乙", category: .transit, date: start),
+            LedgerEntry(cents: 600, merchant: "商家甲", category: .shopping, date: start),
+            LedgerEntry(cents: 300, category: .dining, date: last),
+            LedgerEntry(direction: .income, cents: 900, merchant: "商家甲", category: .dining, date: start),
+            LedgerEntry(cents: 100, category: .dining, date: end),
+            LedgerEntry(cents: 200, category: .dining, date: start.addingTimeInterval(-1))
+        ]
+        let report = ExpenseReport(month: last, entries: rows)
+        XCTAssertEqual(report.total, 2400)
+        XCTAssertEqual(report.count, 4)
+        XCTAssertEqual(report.categories.map(\.cents), [1000, 800, 600])
+        XCTAssertEqual(report.categories.reduce(0) { $0 + $1.share }, 1, accuracy: 0.0001)
+        let dining = report.group(for: .category(.dining))
+        XCTAssertEqual(dining.entries.map(\.date), [last, start])
+        XCTAssertEqual(dining.cents, 800)
+        XCTAssertEqual(report.merchants.map(\.filter), [.merchant("商家甲"), .merchant("商家乙")])
+        XCTAssertEqual(report.group(for: .merchant("商家甲")).cents, 1100)
+        let empty = ExpenseReport(month: start, entries: [rows[4]])
+        XCTAssertEqual(empty.count, 0)
+        XCTAssertTrue(empty.categories.isEmpty)
+        XCTAssertTrue(empty.merchants.isEmpty)
+        XCTAssertEqual(empty.group(for: .category(.dining)).share, 0)
+    }
+
+    @MainActor
+    func testOverviewLimitsRankingAndRefreshesAfterEditing() throws {
+        let month = Date()
+        let entries = (1...12).map { LedgerEntry(cents: Int64($0), merchant: "商家\($0)", category: .daily, date: month) }
+        let report = ExpenseReport(month: month, entries: entries)
+        let overview = ExpenseReportController(report: report) {}
+        overview.loadViewIfNeeded()
+        XCTAssertEqual(overview.tableView.numberOfSections, 2)
+        XCTAssertEqual(overview.tableView.numberOfRows(inSection: 0), 1)
+        XCTAssertEqual(overview.tableView.numberOfRows(inSection: 1), 10)
+        let detail = ExpenseReportController(report: report, filter: .category(.daily)) {}
+        detail.loadViewIfNeeded()
+        XCTAssertEqual(detail.tableView.numberOfRows(inSection: 0), 12)
+        let empty = ExpenseReport(month: month, entries: [])
+        detail.update(empty)
+        overview.update(empty)
+        XCTAssertEqual(detail.tableView.numberOfSections, 0)
+        XCTAssertEqual(overview.tableView.numberOfSections, 0)
     }
 }

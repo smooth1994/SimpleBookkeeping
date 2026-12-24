@@ -64,6 +64,13 @@ private struct LedgerRow: TableCodable {
     }
 }
 
+struct LedgerQuery: Equatable {
+    var text = ""
+    var month: Date?
+    var direction: Direction?
+    var category: Category?
+}
+
 actor LedgerStore {
     static let shared = LedgerStore()
     private static let table = "ledger_entries"
@@ -92,16 +99,91 @@ actor LedgerStore {
     }
 
     func entries(in month: Date) throws -> [LedgerEntry] {
-        guard let range = Calendar.ledger.dateInterval(of: .month, for: month) else { throw LedgerError.storage }
-        let rows: [LedgerRow] = try connect().getObjects(fromTable: Self.table,
-            where: Key.timestamp >= range.start && Key.timestamp < range.end,
-            orderBy: [Key.timestamp.asOrder().order(.descending), Key.createdAt.asOrder().order(.descending)])
+        try search(LedgerQuery(month: month))
+    }
+
+    func search(_ query: LedgerQuery) throws -> [LedgerEntry] {
+        try Task.checkCancellation()
+        var conditions: [WCDBSwift.Expression] = []
+        if let month = query.month {
+            guard let range = Calendar.ledger.dateInterval(of: .month, for: month) else { throw LedgerError.storage }
+            conditions.append(Key.timestamp >= range.start && Key.timestamp < range.end)
+        }
+        if let direction = query.direction { conditions.append(Key.direction == direction.rawValue) }
+        if let category = query.category { conditions.append(Key.category == category.rawValue) }
+
+        // AND across terms, OR across text fields. Match amounts exactly in fen.
+        let terms = query.text.split(whereSeparator: \.isWhitespace)
+        for term in Set(terms) {
+            let word = String(term)
+            let number = word.folding(options: .widthInsensitive, locale: Locale(identifier: "zh_CN"))
+                .trimmingCharacters(in: CharacterSet(charactersIn: "¥￥元"))
+            if let cents = Money.cents(number) {
+                conditions.append(Key.cents == cents)
+                continue
+            }
+            let literal = word.replacingOccurrences(of: "!", with: "!!")
+                .replacingOccurrences(of: "%", with: "!%")
+                .replacingOccurrences(of: "_", with: "!_")
+            let pattern = "%" + literal + "%"
+            conditions.append(Key.merchant.like(pattern).escape("!") ||
+                              Key.note.like(pattern).escape("!") ||
+                              Key.category.like(pattern).escape("!"))
+        }
+        let condition = conditions.first.map { first in
+            conditions.dropFirst().reduce(first) { $0 && $1 }
+        }
+        let rows: [LedgerRow] = try connect().getObjects(fromTable: Self.table, where: condition,
+            orderBy: [Key.timestamp.asOrder().order(.descending), Key.createdAt.asOrder().order(.descending),
+                      Key.id.asOrder().order(.ascending)])
+        try Task.checkCancellation()
         return try rows.map { try $0.entry() }
     }
 
     func existing(fingerprint: String) throws -> LedgerEntry? {
         let row: LedgerRow? = try connect().getObject(fromTable: Self.table, where: Key.fingerprint == fingerprint)
         return try row?.entry()
+    }
+
+    private static func hasSimilar(_ row: LedgerRow, in db: SelectInterface & HandleRepresentable) throws -> Bool {
+        guard let day = Calendar.ledger.dateInterval(of: .day, for: row.timestamp) else { return false }
+        let rows: [LedgerRow] = try db.getObjects(fromTable: table,
+            where: Key.cents == row.cents && Key.timestamp >= day.start && Key.timestamp < day.end)
+        return rows.contains { $0.direction == row.direction &&
+            ($0.merchant == row.merchant || $0.merchant.isEmpty || row.merchant.isEmpty) }
+    }
+
+    func reviewBatch(_ drafts: [ReceiptDraft], imageKey: String) throws -> [BatchItem] {
+        let db = try connect()
+        return try drafts.enumerated().map { index, draft in
+            // Keep the source row stable across edits and partial imports, even for identical fares.
+            let key = drafts.count == 1 ? imageKey : "\(imageKey):\(index)"
+            if let saved = try existing(fingerprint: key) {
+                return BatchItem(entry: saved, reason: "已入账", recorded: true, selected: false)
+            }
+            var entry = draft.entry
+            entry.fingerprint = key
+            let similar = try Self.hasSimilar(LedgerRow(entry), in: db)
+            let reason = similar ? "当天有相似记录" : draft.reviewReason
+            return BatchItem(entry: entry, reason: reason, recorded: false, selected: reason == nil)
+        }
+    }
+
+    func saveBatch(_ entries: [LedgerEntry]) throws -> [LedgerEntry] {
+        guard entries.allSatisfy({ $0.cents > 0 }) else { throw LedgerError.invalidAmount }
+        var saved: [LedgerEntry] = []
+        let table = Self.table
+        try connect().run(transaction: { handle in
+            for entry in entries {
+                if let key = entry.fingerprint,
+                   let _: LedgerRow = try handle.getObject(fromTable: table, where: Key.fingerprint == key) {
+                    continue
+                }
+                try handle.insert(LedgerRow(entry), intoTable: table)
+                saved.append(entry)
+            }
+        })
+        return saved
     }
 
     func save(_ entry: LedgerEntry, editing: Bool = false, automatic: Bool = false) throws -> SaveResult {
@@ -117,14 +199,9 @@ actor LedgerStore {
                 result = .duplicate(try other.entry())
                 return
             }
-            if automatic, let day = Calendar.ledger.dateInterval(of: .day, for: entry.date) {
-                let rows: [LedgerRow] = try handle.getObjects(fromTable: table,
-                    where: Key.cents == entry.cents && Key.timestamp >= day.start && Key.timestamp < day.end)
-                if rows.contains(where: { $0.direction == row.direction &&
-                    ($0.merchant == row.merchant || $0.merchant.isEmpty || row.merchant.isEmpty) }) {
-                    result = .similar
-                    return
-                }
+            if automatic, try Self.hasSimilar(row, in: handle) {
+                result = .similar
+                return
             }
             if editing {
                 try handle.update(table: table, on: Key.all, with: row, where: Key.id == row.id)

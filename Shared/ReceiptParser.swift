@@ -11,7 +11,7 @@ struct ReceiptDraft {
     var canSaveAutomatically: Bool { reviewReason == nil }
 }
 
-/// Conservative rules for a single CNY transaction, not a bank statement or an order list.
+/// Separate signed statement rows from single receipts with discounts and totals.
 struct ReceiptParser {
     private struct Candidate {
         let cents: Int64
@@ -24,7 +24,7 @@ struct ReceiptParser {
     private static let price = try! NSRegularExpression(pattern:
         #"(?<![\d.,:/-])([+\-]?)[¥]?([+\-]?)((?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?)(元?)(?![\d.,:/年月日%折-])"#)
     private static let date = try! NSRegularExpression(pattern:
-        #"(?<!\d)(20\d{2})[年./-](\d{1,2})[月./-](\d{1,2})日?(?:[T ]?(\d{1,2}):(\d{2})(?::(\d{2}))?)?(?!\d)"#)
+        #"(?<![\d¥+./-])(?:(20\d{2})[年./-])?(\d{1,2})[月./-](\d{1,2})日?(?:\(?(?:周|星期)[一二三四五六日天]\)?)?(?:T?(上午|下午|晚上|凌晨|中午)?(\d{1,2}):(\d{2})(?::(\d{2}))?)?(?![\d:])"#)
     private static let merchant = try! NSRegularExpression(pattern:
         #"^(?:商户全称|商户名称|商家名称|收款方|付款方|交易对方|对方户名|商家|商户|付款给|支付给|扫二维码付款给|向)(?:[:：]?)(.*)$"#)
     private static let paidLabels = ["实付金额", "实际支付", "实付款", "实付", "支付金额", "付款金额", "实收", "到账金额", "收款金额", "退款金额", "交易金额", "转账金额", "本次支付", "实扣"]
@@ -32,13 +32,22 @@ struct ReceiptParser {
     private static let incomeWords = ["收到退款", "退款成功", "退款到账", "收款成功", "收钱成功", "到账金额", "收款金额", "已收款", "收入", "转账收款", "转入成功", "工资到账"]
     private static let expenseWords = ["支付成功", "付款成功", "交易成功", "已支付", "已付款", "已完成", "扫码付款", "转账成功", "支出", "消费成功", "扣款成功", "实付", "实际支付", "实扣"]
 
-    static func parse(_ observations: [ReceiptLine], now: Date = Date()) -> ReceiptDraft {
-        let lines = observations.compactMap { input -> ReceiptLine? in
+    private static func normalized(_ observations: [ReceiptLine]) -> [ReceiptLine] {
+        observations.compactMap { input -> ReceiptLine? in
             let text = input.text.folding(options: .widthInsensitive, locale: Locale(identifier: "zh_CN"))
                 .replacingOccurrences(of: "￥", with: "¥").replacingOccurrences(of: "−", with: "-")
-                .replacingOccurrences(of: "–", with: "-").filter { !$0.isWhitespace }
+                .replacingOccurrences(of: "–", with: "-").replacingOccurrences(of: "—", with: "-")
+                .replacingOccurrences(of: #"(\d)\s+(?=\d{1,2}\s*:)"#, with: "$1T", options: .regularExpression)
+                // Preserve a separator between a numeric amount and a following date.
+                .replacingOccurrences(of: #"(?<!\d)\s+|\s+(?!(?:20\d{2}[年./-])?\d{1,2}[月./-]\d{1,2})"#,
+                                      with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             return text.isEmpty ? nil : ReceiptLine(text: text, confidence: input.confidence)
         }
+    }
+
+    static func parse(_ observations: [ReceiptLine], now: Date = Date()) -> ReceiptDraft {
+        let lines = normalized(observations)
         let texts = lines.map(\.text)
         let fullText = texts.joined(separator: "\n")
         let candidates = amounts(lines)
@@ -54,7 +63,9 @@ struct ReceiptParser {
         // Require independent payment evidence as well as a currency mark at this confidence.
         let supported = amount?.marked == true && fullText.hasAny(["支付成功", "付款成功", "收款成功", "退款成功", "交易成功", "已支付", "已付款"])
         let threshold: Float = supported ? 0.5 : 0.75
-        let date = transactionDate(texts)
+        let date = transactionDate(texts, now: now)
+        let needsDate = fullText.hasAny(["美团", "转账", "时间", "日期"]) ||
+            texts.contains { timestamp(in: $0, next: nil, now: now) != nil }
         var entry = LedgerEntry()
         entry.cents = amount?.cents ?? 0
         entry.date = date ?? now
@@ -81,7 +92,7 @@ struct ReceiptParser {
             reason = "金额识别不够确定，请核对后保存。"
         } else if income == expense || (fullText.contains("退款") && !income) {
             reason = "请确认这笔是收入还是支出。"
-        } else if (date == nil && texts.contains(where: { $0.hasAny(["时间", "日期"]) || $0.matches(Self.date) })) || (date ?? now) > now.addingTimeInterval(300) {
+        } else if (date == nil && needsDate) || entry.date > now.addingTimeInterval(300) {
             reason = "交易时间不确定，请核对日期。"
         } else {
             reason = nil
@@ -121,17 +132,78 @@ struct ReceiptParser {
         return result
     }
 
-    private static func transactionDate(_ texts: [String]) -> Date? {
-        let preferred = texts.filter { $0.hasAny(["付款时间", "支付时间", "交易时间", "收款时间", "到账时间"]) }
-        let calendar = Calendar.ledger
-        for text in preferred + texts {
-            guard let match = date.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { continue }
-            let parts = (1...6).map { Int(text.substring(match, $0)) ?? 0 }
-            let components = DateComponents(year: parts[0], month: parts[1], day: parts[2],
-                                            hour: parts[3], minute: parts[4], second: parts[5])
-            if let value = calendar.date(from: components), calendar.date(value, matchesComponents: components) { return value }
+    // Vision may split a field label, its date and the clock across adjacent lines.
+    private static let dateLabels = [
+        ["转账时间", "转账日期", "转账发起时间"],
+        ["付款时间", "支付时间", "交易时间", "交易日期", "支付日期", "付款日期"],
+        ["收款时间", "到账时间", "收款日期", "到账日期"],
+        ["下单时间", "下单日期", "订单时间", "创建时间"]
+    ]
+    private static let clock = try! NSRegularExpression(pattern:
+        #"^(?:上午|下午|晚上|凌晨|中午)?\d{1,2}:\d{2}(?::\d{2})?$"#)
+    private static let monthHeader = try! NSRegularExpression(pattern: #"^(20\d{2})年(\d{1,2})月(?:账单)?$"#)
+
+    private struct Timestamp {
+        let value: Date?
+        let range: Range<String.Index>
+    }
+
+    private static func timestamp(in text: String, next: String?, now: Date, header: String? = nil) -> Timestamp? {
+        guard let match = date.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range, in: text) else { return nil }
+        let raw = text.substring(match, 0)
+        // A bare decimal such as 12.50 is an amount, never a month and day.
+        if raw.contains("."), match.range(at: 1).location == NSNotFound, !raw.contains(":") { return nil }
+        if match.range(at: 5).location == NSNotFound, let next, next.matches(clock) {
+            let combined = timestamp(in: raw + "T" + next, next: nil, now: now, header: header)
+            return Timestamp(value: combined?.value, range: range)
         }
-        return nil
+
+        let calendar = Calendar.ledger
+        func part(_ index: Int) -> Int { Int(text.substring(match, index)) ?? 0 }
+        let month = part(2), day = part(3)
+        var year = part(1)
+        if year == 0, let header,
+           let monthMatch = monthHeader.firstMatch(in: header, range: NSRange(header.startIndex..., in: header)),
+           Int(header.substring(monthMatch, 2)) == month {
+            year = Int(header.substring(monthMatch, 1)) ?? 0
+        }
+        if year == 0 {
+            let today = calendar.dateComponents([.year, .month, .day], from: now)
+            let later = (month, day) > (today.month ?? 0, today.day ?? 0)
+            year = (today.year ?? 0) - (later ? 1 : 0)
+        }
+        var hour = part(5)
+        switch text.substring(match, 4) {
+        case "下午", "晚上", "中午": if hour < 12 { hour += 12 }
+        case "上午", "凌晨": if hour == 12 { hour = 0 }
+        default: break
+        }
+        let components = DateComponents(year: year, month: month, day: day,
+                                        hour: hour, minute: part(6), second: part(7))
+        guard let value = calendar.date(from: components), calendar.date(value, matchesComponents: components) else {
+            return Timestamp(value: nil, range: range)
+        }
+        return Timestamp(value: value, range: range)
+    }
+
+    private static func transactionDate(_ texts: [String], now: Date) -> Date? {
+        var header: String?
+        var best: Timestamp?
+        var priority = Int.max
+        for (index, text) in texts.enumerated() {
+            if text.matches(monthHeader) { header = text; continue }
+            guard let stamp = timestamp(in: text, next: texts.dropFirst(index + 1).first, now: now, header: header) else { continue }
+            let previous = index > 0 ? texts[index - 1] : ""
+            let label = stamp.range.lowerBound == text.startIndex ? previous : text
+            if label.hasAny(["有效期", "预计送达", "送达时间", "配送时间", "过期时间", "截止时间"]) { continue }
+            let rank = dateLabels.firstIndex { label.hasAny($0) } ?? dateLabels.count
+            if rank < priority {
+                best = stamp
+                priority = rank
+            }
+        }
+        return best?.value
     }
 
     private static func merchantName(_ texts: [String]) -> String {
@@ -151,6 +223,68 @@ struct ReceiptParser {
     private static func validName(_ name: String) -> Bool {
         (2...40).contains(name.count) && name.contains(where: \.isLetter) &&
         !name.hasAny(["¥", "金额", "时间", "方式", "单号", "订单", "服务", "状态", "成功", "商户号", "详情", "支付凭证", ":"])
+    }
+}
+
+extension ReceiptParser {
+    private static let signedPrice = try! NSRegularExpression(pattern:
+        #"(?:¥([+-])|([+-])¥?)((?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?)元?$"#)
+
+    /// Pair a signed amount with its own date, stopping before the next payment.
+    /// Multiple prices alone (e.g. an order and its discount) are not a statement.
+    static func parseList(_ observations: [ReceiptLine], now: Date = Date()) -> [ReceiptDraft] {
+        let lines = normalized(observations)
+        var header: String?
+        var stamps: [Timestamp?] = []
+        var payments: [(index: Int, entry: LedgerEntry)] = []
+        for (index, line) in lines.enumerated() {
+            let text = line.text
+            if text.matches(monthHeader) { header = text }
+            let stamp = timestamp(in: text, next: lines.dropFirst(index + 1).first?.text, now: now, header: header)
+            stamps.append(stamp)
+            // Dates may share the amount line or include a trailing "-DD" that looks like a debit.
+            var content = text
+            if let stamp {
+                content.removeSubrange(stamp.range)
+                content = content.trimmingCharacters(in: .whitespaces)
+            }
+            guard let match = signedPrice.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
+                  let amountRange = Range(match.range, in: content),
+                  let cents = Money.cents(content.substring(match, 3)) else { continue }
+            var name = String(content[..<amountRange.lowerBound])
+            if name.isEmpty, index > 0 {
+                let previous = lines[index - 1].text
+                if !previous.matches(signedPrice), stamps[index - 1] == nil { name = previous }
+            }
+            guard !name.hasAny(["合计", "总计", "余额", "总收入", "总支出", "优惠", "原价", "实付金额", "订单金额"]),
+                  !name.uppercased().hasAny(["$", "€", "£", "USD", "HKD", "JPY", "港币", "美元", "日元", "欧元"]) else { continue }
+            let sign = content.substring(match, 1) + content.substring(match, 2)
+            let entry = LedgerEntry(direction: sign == "+" ? .income : .expense, cents: cents,
+                                    merchant: name, category: Category.infer(from: name), date: now)
+            payments.append((index, entry))
+        }
+        guard payments.count >= 2 else { return [] }
+        var hasDate = false
+        var drafts: [ReceiptDraft] = []
+        for (position, payment) in payments.enumerated() {
+            let index = payment.index
+            let end = payments.dropFirst(position + 1).first?.index ?? lines.count
+            let dateIndex = (index..<end).first { stamps[$0] != nil }
+            if dateIndex != nil { hasDate = true }
+            let date = dateIndex.flatMap { stamps[$0]?.value }
+            var entry = payment.entry
+            entry.date = date ?? now
+            var reason: String?
+            if date == nil || entry.date > now.addingTimeInterval(300) {
+                reason = "请核对交易时间"
+            } else if entry.merchant.hasAny(["失败", "关闭", "取消", "待付款", "未支付", "退款中", "处理中", "待收款", "已退回", "撤销"]) {
+                reason = "请确认交易是否完成"
+            } else if entry.merchant.isEmpty || lines[index].confidence < 0.5 || lines[dateIndex ?? index].confidence < 0.5 {
+                reason = "请对照原图核对"
+            }
+            drafts.append(ReceiptDraft(entry: entry, reviewReason: reason))
+        }
+        return hasDate ? drafts : []
     }
 }
 

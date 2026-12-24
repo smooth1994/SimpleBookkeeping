@@ -76,3 +76,99 @@ final class ReceiptParserTests: XCTestCase {
         }
     }
 }
+
+extension ReceiptParserTests {
+    func testMultiplePaymentsAndInferredYear() throws {
+        let january = try XCTUnwrap(Calendar.ledger.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+        let lines = ["城市地铁 −3.00", "12月23日 19:25", "街角烧腊店 -15.00", "12月23日18:46",
+                     "街角烧腊店", "-6.00", "12月23日 09:00", "轨道交通有限… -3.00", "12月23日 08:53"]
+        let drafts = ReceiptParser.parseList(lines.map { ReceiptLine(text: $0) }, now: january)
+        let entries = drafts.map(\.entry)
+        XCTAssertEqual(entries.map(\.cents), [300, 1500, 600, 300])
+        XCTAssertEqual(entries.map(\.category), [.transit, .dining, .dining, .transit])
+        XCTAssertEqual(entries.map { Calendar.ledger.component(.hour, from: $0.date) }, [19, 18, 9, 8])
+        XCTAssertEqual(entries.map { Calendar.ledger.component(.minute, from: $0.date) }, [25, 46, 0, 53])
+        XCTAssertTrue(drafts.allSatisfy { $0.reviewReason == nil })
+        let day = try XCTUnwrap(LedgerDay.group(entries).first)
+        XCTAssertTrue(Calendar.ledger.date(day.date, matchesComponents: DateComponents(year: 2026, month: 12, day: 23)))
+        XCTAssertEqual(day.totals.expense, 2700)
+        XCTAssertEqual(day.totals.income, 0)
+    }
+
+    func testStatementTotalsAcrossMidnight() {
+        let lines = ["月账单", "支出合计 -30.50", "工资到账 +￥1,200.50", "2025年5月2日 00:01",
+                     "松间咖啡 -30.50", "2025-05-02 00:00", "小林 ￥+25.00", "2025年5月1日 23:59"]
+        let entries = ReceiptParser.parseList(lines.map { ReceiptLine(text: $0) }, now: now).map(\.entry)
+        let days = LedgerDay.group(entries)
+        XCTAssertEqual(days.map(\.totals.income), [120050, 2500])
+        XCTAssertEqual(days.map(\.totals.expense), [3050, 0])
+        XCTAssertEqual(LedgerTotals(entries).income, 122550)
+        XCTAssertEqual(entries.first?.category, .salary)
+    }
+
+    func testStatementNeedsTimedRowsAndFlagsUncertainty() {
+        for rows in [["订单金额 -50.00", "优惠 -10.00", "实付金额 -40.00", "2025年5月3日 10:00"],
+                     ["支付成功", "-88.00", "-77.00"]] {
+            XCTAssertTrue(ReceiptParser.parseList(rows.map { ReceiptLine(text: $0) }, now: now).isEmpty)
+        }
+        let rows = ["地铁 -3.00", "2月30日 09:10", "小店 -1.00", "2月1日 10:10", "交易失败 -3.00", "2月1日 09:00"]
+        var lines = rows.map { ReceiptLine(text: $0) }
+        lines[2].confidence = 0.2
+        let drafts = ReceiptParser.parseList(lines, now: now)
+        XCTAssertEqual(drafts.count, 3)
+        XCTAssertTrue(drafts.allSatisfy { $0.reviewReason != nil })
+    }
+}
+
+extension ReceiptParserTests {
+    func testMeituanUsesPaymentDateBeforeOrderAndDeliveryDates() throws {
+        let draft = parse("""
+        美团外卖
+        支付成功
+        实付金额 ¥21.80
+        下单时间 2026年12月21日 23:58
+        预计送达 12月22日 00:40
+        支付时间
+        12月22日（周二）
+        凌晨12:03
+        """)
+        XCTAssertNil(draft.reviewReason)
+        XCTAssertEqual(draft.entry.cents, 2180)
+        XCTAssertEqual(draft.entry.date, Calendar.ledger.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 0, minute: 3)))
+        let onlyOrder = parse("美团\n实付 ¥18.80\n下单时间 12-09 09:16")
+        XCTAssertEqual(onlyOrder.entry.date, Calendar.ledger.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 9, minute: 16)))
+    }
+
+    func testTransferUsesTransferDateEvenWhenReceivedNextDay() {
+        let draft = parse("转账成功\n转账金额 ¥30.00\n收款时间 2025/08/09 00:05:00\n转账时间 2025年8月8日 下午11：57：03")
+        XCTAssertNil(draft.reviewReason)
+        XCTAssertEqual(draft.entry.date, Calendar.ledger.date(from: DateComponents(year: 2025, month: 8, day: 8, hour: 23, minute: 57, second: 3)))
+        let received = parse("转账收款\n+¥3.20\n到账时间 12月20日 07:35")
+        XCTAssertEqual(received.entry.direction, .income)
+        XCTAssertEqual(received.entry.date, Calendar.ledger.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 7, minute: 35)))
+        XCTAssertNotNil(parse("美团\n实付 ¥12.20").reviewReason)
+        XCTAssertNotNil(parse("转账成功\n-¥10.00\n转账时间 02月30日 11:00").reviewReason)
+    }
+
+    func testMeituanAndTransferDatesStayWithTheirOwnRows() {
+        let rows = ["2025年12月", "美团 -20.00", "餐饮", "12月22日 19:35 商家消费",
+                    "转账 +35.00", "已收款 12月21日 12:45", "美团 12月20日 08:22 -9.00",
+                    "转账给小林 -10.00", "2025-12-19", "21:18"]
+        let drafts = ReceiptParser.parseList(rows.map { ReceiptLine(text: $0) }, now: now)
+        let entries = drafts.map(\.entry)
+        XCTAssertEqual(entries.map(\.cents), [2000, 3500, 900, 1000])
+        XCTAssertEqual(entries.map { Calendar.ledger.component(.day, from: $0.date) }, [22, 21, 20, 19])
+        XCTAssertEqual(entries.map { Calendar.ledger.component(.hour, from: $0.date) }, [19, 12, 8, 21])
+        XCTAssertTrue(entries.allSatisfy { Calendar.ledger.component(.year, from: $0.date) == 2025 })
+        XCTAssertTrue(drafts.allSatisfy { $0.reviewReason == nil })
+        XCTAssertEqual(LedgerDay.group(entries).map(\.totals.income), [0, 3500, 0, 0])
+    }
+
+    func testInlineAndMissingDatesDoNotShiftBetweenRows() {
+        let rows = ["美团 -12.00 12月21日 20:05", "转账 -15.00", "美团 +5.00", "12月18日 09:55"]
+        let drafts = ReceiptParser.parseList(rows.map { ReceiptLine(text: $0) }, now: now)
+        XCTAssertEqual(drafts.map(\.entry.cents), [1200, 1500, 500])
+        XCTAssertEqual(drafts.map { Calendar.ledger.component(.day, from: $0.entry.date) }, [21, Calendar.ledger.component(.day, from: now), 18])
+        XCTAssertEqual(drafts.map { $0.reviewReason == nil }, [true, false, true])
+    }
+}
