@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import PhotosUI
 @testable import SimpleBookkeeping
 
 final class LedgerSearchTests: XCTestCase {
@@ -184,5 +185,53 @@ extension LedgerSearchTests {
         XCTAssertEqual(edited.map(\.cents), [1235])
         let unchanged = try await store.search(LedgerQuery(text: "15"))
         XCTAssertEqual(unchanged.map(\.direction), [.expense])
+    }
+}
+
+extension LedgerSearchTests {
+    @MainActor
+    func testDisplayNameAndFullScreenPresentation() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = try XCTUnwrap(scene.windows.first { $0.rootViewController is LedgerHome })
+        let home = try XCTUnwrap(window.rootViewController as? LedgerHome)
+        defer { home.dismiss(animated: false) }
+
+        func presented(by parent: UIViewController) async throws -> UIViewController {
+            // The system photo picker may finish loading after the presentation request.
+            for _ in 0..<200 {
+                if let screen = parent.presentedViewController, screen.viewIfLoaded?.window != nil,
+                   !screen.isBeingPresented, screen.transitionCoordinator == nil {
+                    XCTAssertEqual(screen.modalPresentationStyle, .fullScreen)
+                    XCTAssertEqual(screen.view.bounds.size, window.bounds.size)
+                    return screen
+                }
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            struct PresentationTimeout: Error {}
+            throw PresentationTimeout()
+        }
+
+        func close(_ screen: UIViewController) async {
+            await withCheckedContinuation { continuation in
+                screen.dismiss(animated: false) { continuation.resume() }
+            }
+        }
+
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "简记账")
+        let button = try XCTUnwrap(find(home.view, "searchLedger") as? UIButton)
+        button.sendActions(for: .touchUpInside)
+        let searchNav = try await presented(by: home)
+        let search = try XCTUnwrap((searchNav as? UINavigationController)?.topViewController as? LedgerSearch)
+        let month = try XCTUnwrap(find(search.view, "monthFilter") as? UIButton)
+        month.sendAction(try XCTUnwrap(month.menu?.children.last as? UIAction))
+        let chooser = try await presented(by: searchNav)
+        XCTAssertTrue((chooser as? UINavigationController)?.topViewController is MonthChooser)
+        await close(chooser)
+        await close(searchNav)
+
+        home.choosePhoto()
+        let picker = try await presented(by: home)
+        XCTAssertTrue(picker is PHPickerViewController)
+        await close(picker)
     }
 }

@@ -590,7 +590,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
 				DEVELOPMENT_TEAM = 66M88PL895;
 				INFOPLIST_FILE = App/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "简笔记";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(LEDGER_DISPLAY_NAME)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -608,7 +608,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
 				DEVELOPMENT_TEAM = 66M88PL895;
 				INFOPLIST_FILE = App/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "简笔记";
+				INFOPLIST_KEY_CFBundleDisplayName = "$(LEDGER_DISPLAY_NAME)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

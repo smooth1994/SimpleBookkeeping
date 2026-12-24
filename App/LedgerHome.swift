@@ -31,7 +31,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         brand.clipsToBounds = true
         column.addSubview(brand)
         brand.snp.makeConstraints { $0.top.equalToSuperview().inset(14); $0.leading.equalToSuperview().inset(21); $0.size.equalTo(34) }
-        let title = UILabel("SimpleBookkeeping", size: 27, weight: .bold)
+        let title = UILabel(Bundle.ledgerDisplayName, size: 27, weight: .bold)
         column.addSubview(title)
         title.snp.makeConstraints { $0.leading.equalTo(brand.snp.trailing).offset(9); $0.centerY.equalTo(brand) }
         let help = UIButton.symbol("questionmark.circle", label: "如何用图片记账", size: 21) { [weak self] in self?.showHelp() }

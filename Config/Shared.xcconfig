@@ -1,4 +1,5 @@
 // Use your own unique reverse-DNS ID and registered App Group for device builds.
+LEDGER_DISPLAY_NAME = 简记账
 LEDGER_BUNDLE_ID = com.jianjizhang.simpleledger
 LEDGER_APP_GROUP = group.$(LEDGER_BUNDLE_ID)
 IPHONEOS_DEPLOYMENT_TARGET = 15.0

@@ -21,7 +21,7 @@ final class GuideView: UIViewController {
         }
         let tips = [
             ("photo.on.rectangle.angled", "从相册选图", "点「从相册记账」，可同时选择多张支付、收款或账单明细截图，按选图顺序核对。请尽量让金额、交易时间和商家清晰可见。"),
-            ("square.and.arrow.up", "从其他 App 分享", "打开图片，点系统分享按钮，选择「SimpleBookkeeping」。如果找不到，请在分享栏右侧的「更多」中查看。"),
+            ("square.and.arrow.up", "从其他 App 分享", "打开图片，点系统分享按钮，选择「\(Bundle.ledgerDisplayName)」。如果找不到，请在分享栏右侧的「更多」中查看。"),
             ("checkmark.circle", "核对多笔账单", "明细截图请保留每笔的商家、带正负号的金额和下方的日期时间。核对推算的年份，点明细可修改，勾选后一起保存。"),
             ("magnifyingglass", "跨月搜索账单", "点账单明细右侧的放大镜，输入商家、备注、分类或金额。用空格组合条件，如「咖啡 15」，还可按月份和收支筛选。"),
             ("chart.pie", "查看月支出", "点首页的月支出金额，查看分类占比和商家排行。点分类或商家，可按日期查看每笔支出。"),

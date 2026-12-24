@@ -46,7 +46,7 @@ final class ShareViewController: UIViewController {
         icon.tintColor = .action
         icon.contentMode = .scaleAspectFit
         icon.snp.makeConstraints { $0.height.equalTo(48) }
-        let title = UILabel(duplicate ? "这张图片已经记过了" : "已自动记入SimpleBookkeeping", size: 21, weight: .bold)
+        let title = UILabel(duplicate ? "这张图片已经记过了" : "已自动记入「\(Bundle.ledgerDisplayName)」", size: 21, weight: .bold)
         let value = UILabel(entry.signedAmount, size: 42)
         value.fitAmount(42, weight: .bold)
         let date = entry.date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).year().month().day().hour().minute())

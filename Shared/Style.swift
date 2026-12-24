@@ -1,6 +1,12 @@
 import SnapKit
 import UIKit
 
+extension Bundle {
+    static var ledgerDisplayName: String {
+        main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "简记账"
+    }
+}
+
 extension UIColor {
     convenience init(rgb: Int) {
         self.init(red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
@@ -91,7 +97,7 @@ extension UIViewController {
 
     func showError(_ error: Error, completion: (() -> Void)? = nil) {
         let message = (error as? LedgerError)?.localizedDescription ?? LedgerError.storage.localizedDescription
-        let alert = UIAlertController(title: "SimpleBookkeeping", message: message, preferredStyle: .alert)
+        let alert = UIAlertController(title: Bundle.ledgerDisplayName, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "知道了", style: .default) { _ in completion?() })
         presentFullScreen(alert)
     }
