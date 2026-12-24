@@ -289,3 +289,39 @@ final class ExpenseReportTests: XCTestCase {
         XCTAssertEqual(overview.tableView.numberOfSections, 0)
     }
 }
+
+extension LedgerStoreTests {
+    func testHistoricalSuggestionsRequireConfirmationAndPreserveEdits() async throws {
+        let store = LedgerStore(file: file)
+        let entries = [
+            LedgerEntry(cents: 2200, merchant: "美团平台商户", fingerprint: "old-photo:0"),
+            LedgerEntry(cents: 100, merchant: "小林", note: "微信红包"),
+            LedgerEntry(cents: 2500, merchant: "京东商城", category: .daily),
+            LedgerEntry(cents: 300, merchant: "未知商户"),
+            LedgerEntry(cents: 700, merchant: "蜜雪冰城"),
+            LedgerEntry(cents: 2000, merchant: "中铁网络")
+        ]
+        _ = try await store.saveBatch(entries)
+        let original = try await store.search(LedgerQuery())
+        let suggestions = await store.categorySuggestions(for: original)
+        XCTAssertEqual(Set(suggestions.map(\.merchant)), ["美团平台商户", "小林", "蜜雪冰城", "中铁网络"])
+        let unconfirmed = try await store.search(LedgerQuery(category: .other))
+        XCTAssertEqual(unconfirmed.count, 5)
+        var edited = entries[4]
+        edited.category = .shopping
+        _ = try await store.save(edited, editing: true)
+        try await store.delete(entries[5].id)
+        let count = try await store.applyCategorySuggestions(suggestions.filter { $0.id != entries[1].id })
+        XCTAssertEqual(count, 1)
+        var expected = try XCTUnwrap(original.first { $0.id == entries[0].id })
+        expected.category = .dining
+        let saved = try await store.existing(fingerprint: "old-photo:0")
+        XCTAssertEqual(saved, expected)
+        let remaining = try await store.search(LedgerQuery(category: .other))
+        XCTAssertEqual(Set(remaining.map(\.id)), [entries[1].id, entries[3].id])
+        let shopping = try await store.search(LedgerQuery(category: .shopping))
+        XCTAssertEqual(shopping.map(\.id), [edited.id])
+        let all = try await store.search(LedgerQuery())
+        XCTAssertEqual(all.count, 5)
+    }
+}

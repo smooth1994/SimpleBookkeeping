@@ -181,6 +181,10 @@ extension LedgerSearchTests {
         let save = try XCTUnwrap(editor.navigationItem.rightBarButtonItem)
         UIApplication.shared.sendAction(try XCTUnwrap(save.action), to: save.target, from: save, for: nil)
         await fulfillment(of: [saved], timeout: 3)
+        for _ in 0..<100 where screen.presentedViewController != nil || screen.view.window == nil {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertNil(screen.presentedViewController)
         let edited = try await store.search(LedgerQuery(text: "咖啡", direction: .income))
         XCTAssertEqual(edited.map(\.cents), [1235])
         let unchanged = try await store.search(LedgerQuery(text: "15"))
@@ -233,5 +237,70 @@ extension LedgerSearchTests {
         let picker = try await presented(by: home)
         XCTAssertTrue(picker is PHPickerViewController)
         await close(picker)
+    }
+}
+
+extension LedgerSearchTests {
+    @MainActor
+    func testManualClassificationRespectsExplicitSelection() throws {
+        let editor = EntryEditor(entry: LedgerEntry(), draftOnly: true, onCancel: {}, onSaved: { _ in })
+        let merchant = try XCTUnwrap(find(editor.view, "entryMerchant") as? UITextField)
+        let category = try XCTUnwrap(find(editor.view, "entryCategory") as? UIButton)
+        merchant.text = "美团单车"
+        merchant.sendActions(for: .editingChanged)
+        XCTAssertTrue(category.currentTitle?.contains("交通") == true)
+        merchant.text = "京东商城"
+        merchant.sendActions(for: .editingChanged)
+        XCTAssertTrue(category.currentTitle?.contains("购物") == true)
+        category.sendAction(try XCTUnwrap(category.menu?.children.first { $0.title == "生活" } as? UIAction))
+        merchant.text = "美团酒店"
+        merchant.sendActions(for: .editingChanged)
+        XCTAssertTrue(category.currentTitle?.contains("生活") == true)
+        for item in SimpleBookkeeping.Category.allCases {
+            XCTAssertNotNil(UIImage(systemName: item.symbol), item.rawValue)
+        }
+    }
+}
+
+extension LedgerSearchTests {
+    @MainActor
+    func testReviewChangesOnlyCheckedOtherEntries() async throws {
+        let rows = [
+            LedgerEntry(cents: 2200, merchant: "美团平台商户", date: january),
+            LedgerEntry(cents: 3600, merchant: "中铁网络", date: january.addingTimeInterval(60)),
+            LedgerEntry(direction: .income, cents: 500, merchant: "微信红包", date: january.addingTimeInterval(120)),
+            LedgerEntry(cents: 800, merchant: "小林", date: january.addingTimeInterval(180), note: "早餐"),
+            LedgerEntry(cents: 3400, merchant: "待确认商家", date: january.addingTimeInterval(240))
+        ]
+        _ = try await store.saveBatch(rows)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let changed = expectation(description: "应用建议后刷新")
+        let screen = LedgerSearch(month: january, store: store) { changed.fulfill() }
+        let nav = UINavigationController(rootViewController: screen)
+        window.rootViewController = nav
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let filter = try XCTUnwrap(find(screen.view, "categoryFilter") as? UIButton)
+        filter.sendAction(try XCTUnwrap(filter.menu?.children.first { $0.title == "其他" } as? UIAction))
+        let organize = try XCTUnwrap(find(screen.view, "reviewCategories") as? UIButton)
+        for _ in 0..<100 where organize.isHidden {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertFalse(organize.isHidden)
+        organize.sendActions(for: .touchUpInside)
+        let review = try XCTUnwrap(nav.topViewController as? UITableViewController)
+        for _ in 0..<100 where nav.transitionCoordinator != nil {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(review.tableView.numberOfRows(inSection: 0), 4)
+        review.tableView(review.tableView, didSelectRowAt: IndexPath(row: 0, section: 0))
+        let apply = try XCTUnwrap(review.navigationItem.rightBarButtonItem)
+        XCTAssertEqual(apply.title, "应用 3 笔")
+        UIApplication.shared.sendAction(try XCTUnwrap(apply.action), to: apply.target, from: apply, for: nil)
+        await fulfillment(of: [changed], timeout: 3)
+        let all = try await store.search(LedgerQuery())
+        XCTAssertEqual(all.map(\.category), [.other, .other, .redPacket, .transit, .dining])
+        XCTAssertEqual(all.map(\.cents), rows.reversed().map(\.cents))
     }
 }

@@ -6,6 +6,7 @@ final class EntryEditor: UIViewController {
     private let store: LedgerStore
     private var entry: LedgerEntry
     private let updatingEntry: Bool
+    private var autoCategorize: Bool
     private let draftOnly: Bool
     private let review: Review?
     private let onCancel: () -> Void
@@ -25,6 +26,7 @@ final class EntryEditor: UIViewController {
         self.store = store
         self.entry = entry
         self.updatingEntry = editing
+        self.autoCategorize = !editing && entry.category == .other
         self.draftOnly = draftOnly
         self.review = review
         self.onCancel = onCancel
@@ -69,6 +71,7 @@ final class EntryEditor: UIViewController {
         let money = UIStackView([symbol, amount], axis: .horizontal, spacing: 10)
         money.alignment = .center
         stack.addArrangedSubview(card([direction, money], spacing: 18))
+        merchant.accessibilityIdentifier = "entryMerchant"
         merchant.text = entry.merchant
         merchant.placeholder = "选填"
         merchant.textAlignment = .right
@@ -79,6 +82,10 @@ final class EntryEditor: UIViewController {
         date.preferredDatePickerStyle = .compact
         date.locale = Locale(identifier: "zh_CN")
         date.calendar = .ledger
+        merchant.addTarget(self, action: #selector(suggestCategory), for: .editingChanged)
+        note.addTarget(self, action: #selector(suggestCategory), for: .editingChanged)
+        direction.addTarget(self, action: #selector(suggestCategory), for: .valueChanged)
+        category.accessibilityIdentifier = "entryCategory"
         category.showsMenuAsPrimaryAction = true
         category.contentHorizontalAlignment = .trailing
         configureMenu()
@@ -107,11 +114,21 @@ final class EntryEditor: UIViewController {
         if !updatingEntry, review == nil, amount.text?.isEmpty == true { amount.becomeFirstResponder() }
     }
 
+    @objc private func suggestCategory() {
+        guard autoCategorize, merchant.markedTextRange == nil, note.markedTextRange == nil else { return }
+        let suggested = Category.infer(from: merchant.text ?? "", details: [note.text ?? ""],
+                                       direction: direction.selectedSegmentIndex == 0 ? .expense : .income)
+        guard entry.category != suggested else { return }
+        entry.category = suggested
+        configureMenu()
+    }
+
     private func configureMenu() {
         category.setTitle(entry.category.rawValue + "  ⌄", for: .normal)
         category.menu = UIMenu(children: Category.allCases.map { item in
             UIAction(title: item.rawValue, image: UIImage(systemName: item.symbol),
                      state: item == entry.category ? .on : .off) { [weak self] _ in
+                self?.autoCategorize = false
                 self?.entry.category = item
                 self?.configureMenu()
             }

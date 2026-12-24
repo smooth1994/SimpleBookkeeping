@@ -17,6 +17,8 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
     private let count = UILabel("", size: 14, weight: .medium)
     private let empty = UILabel("", size: 16, color: .secondaryLabel, lines: 0)
     private let spinner = UIActivityIndicatorView(style: .medium)
+    private let organize = UIButton(type: .system)
+    private var suggestions: [LedgerEntry] = []
 
     init(month: Date, store: LedgerStore = .shared, onChange: @escaping () -> Void) {
         homeMonth = month
@@ -56,7 +58,10 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
         summary.layer.cornerRadius = 14
         summary.isLayoutMarginsRelativeArrangement = true
         summary.directionalLayoutMargins = .init(top: 14, leading: 12, bottom: 14, trailing: 12)
-        let panel = UIStackView([field, filters, summary], spacing: 12)
+        organize.isHidden = true
+        organize.accessibilityIdentifier = "reviewCategories"
+        organize.addTarget(self, action: #selector(showSuggestions), for: .touchUpInside)
+        let panel = UIStackView([field, filters, summary, organize], spacing: 12)
         view.addSubview(panel)
         panel.snp.makeConstraints {
             $0.horizontalEdges.equalTo(view.safeAreaLayoutGuide).inset(20)
@@ -111,6 +116,13 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
         field.resignFirstResponder()
         textChanged()
         return true
+    }
+
+    @objc private func showSuggestions() {
+        guard !suggestions.isEmpty else { return }
+        field.resignFirstResponder()
+        let review = CategoryReview(entries: suggestions, store: store) { [weak self] in self?.onChange() }
+        navigationController?.pushViewController(review, animated: true)
     }
 
     private func configureFilters() {
@@ -184,6 +196,7 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
     func refresh(debounce: Bool = false) {
         guard isViewLoaded else { return }
         searchTask?.cancel()
+        organize.isEnabled = false
         let request = query
         searchTask = Task { [weak self, store] in
             do {
@@ -192,7 +205,9 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
                 self?.spinner.startAnimating()
                 let rows = try await store.search(request)
                 try Task.checkCancellation()
-                self?.display(rows, request: request)
+                let suggestions = request.category == .other ? await store.categorySuggestions(for: rows) : []
+                try Task.checkCancellation()
+                self?.display(rows, request: request, suggestions: suggestions)
             } catch is CancellationError {
                 return
             } catch {
@@ -204,7 +219,11 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
         }
     }
 
-    private func display(_ entries: [LedgerEntry], request: LedgerQuery) {
+    private func display(_ entries: [LedgerEntry], request: LedgerQuery, suggestions: [LedgerEntry] = []) {
+        self.suggestions = suggestions
+        organize.setTitle("核对 \(suggestions.count) 笔分类建议  ›", for: .normal)
+        organize.isHidden = suggestions.isEmpty
+        organize.isEnabled = !suggestions.isEmpty
         spinner.stopAnimating()
         days = LedgerDay.group(entries)
         empty.text = request == LedgerQuery() ? "还没有账单" : "没有匹配的账单\n试试其他关键词或重置筛选"
@@ -241,5 +260,90 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
                                  onCancel: { [weak self] in self?.dismiss(animated: true) },
                                  onSaved: { _ in changed() }, onDeleted: changed)
         presentFullScreen(UINavigationController(rootViewController: editor))
+    }
+}
+
+/// This screen only edits categories. No receipt is imported a second time.
+private final class CategoryReview: UITableViewController {
+    private let entries: [LedgerEntry]
+    private let store: LedgerStore
+    private let onChange: () -> Void
+    private var selected: Set<UUID>
+
+    init(entries: [LedgerEntry], store: LedgerStore, onChange: @escaping () -> Void) {
+        self.entries = entries
+        self.store = store
+        self.onChange = onChange
+        selected = Set(entries.map(\.id))
+        super.init(style: .insetGrouped)
+    }
+    required init?(coder: NSCoder) { fatalError("Use init(entries:store:onChange:)") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "核对分类"
+        tableView.backgroundColor = .canvas
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "suggestion")
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: nil, style: .done, target: self, action: #selector(apply))
+        updateButton()
+    }
+
+    private func updateButton() {
+        navigationItem.rightBarButtonItem?.title = "应用 \(selected.count) 笔"
+        navigationItem.rightBarButtonItem?.isEnabled = !selected.isEmpty
+    }
+
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        "仅修改勾选账单的「其他」分类，轻点可取消勾选。"
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { entries.count }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let entry = entries[path.row]
+        let cell = tableView.dequeueReusableCell(withIdentifier: "suggestion", for: path)
+        let date = entry.date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).year().month().day().hour().minute())
+        var content = cell.defaultContentConfiguration()
+        content.image = UIImage(systemName: entry.category.symbol)
+        content.imageProperties.tintColor = entry.category.color
+        content.text = [entry.merchant, entry.note].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        content.textProperties.numberOfLines = 2
+        content.secondaryText = "\(date)  ·  \(entry.signedAmount)\n其他 → \(entry.category.rawValue)"
+        content.secondaryTextProperties.numberOfLines = 0
+        content.secondaryTextProperties.color = .secondaryLabel
+        cell.contentConfiguration = content
+        cell.backgroundColor = .paper
+        cell.accessoryType = selected.contains(entry.id) ? .checkmark : .none
+        return cell
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        tableView.deselectRow(at: path, animated: false)
+        let id = entries[path.row].id
+        if selected.remove(id) == nil { selected.insert(id) }
+        tableView.cellForRow(at: path)?.accessoryType = selected.contains(id) ? .checkmark : .none
+        updateButton()
+    }
+
+    @objc private func apply() {
+        let chosen = entries.filter { selected.contains($0.id) }
+        let navigation = navigationController
+        navigation?.view.isUserInteractionEnabled = false
+        Task {
+            defer { navigation?.view.isUserInteractionEnabled = true }
+            do {
+                let count = try await store.applyCategorySuggestions(chosen)
+                onChange()
+                if count == chosen.count {
+                    navigationController?.popViewController(animated: true)
+                } else {
+                    let alert = UIAlertController(title: "已更新 \(count) 笔", message: "已跳过核对期间发生变化的账单。", preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: "完成", style: .default) { [weak self] _ in
+                        self?.navigationController?.popViewController(animated: true)
+                    })
+                    presentFullScreen(alert)
+                }
+            } catch { showError(error) }
+        }
     }
 }

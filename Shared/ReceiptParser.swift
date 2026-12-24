@@ -71,7 +71,7 @@ struct ReceiptParser {
         entry.date = date ?? now
         entry.direction = income ? .income : .expense
         entry.merchant = merchant
-        entry.category = Category.infer(from: merchant + "\n" + fullText)
+        entry.category = Category.infer(from: merchant, details: texts, direction: entry.direction)
 
         let reason: String?
         if fullText.isEmpty {
@@ -216,7 +216,10 @@ struct ReceiptParser {
         }
         // WeChat/Alipay often put a store name directly above a large signed amount.
         return texts.prefix(10).first { text in
-            validName(text) && text.hasAny(["店", "超市", "便利", "商行", "咖啡", "餐厅", "面馆", "地铁", "出行", "公司", "食堂", "茶饮", "饭馆", "药房", "麦当劳", "肯德基", "星巴克"])
+            validName(text) && !text.hasAny(["优惠", "红包抵扣", "立减", "支付渠道", "支付工具"]) &&
+                text.hasAny(["店", "超市", "便利", "商行", "咖啡", "餐厅", "面馆", "地铁", "出行", "公司",
+                             "食堂", "茶饮", "饭馆", "药房", "麦当劳", "肯德基", "星巴克", "美团", "京东",
+                             "饿了么", "拼多多", "淘宝", "中铁网络", "深圳通", "蜜雪冰城", "微信红包"])
         } ?? ""
     }
 
@@ -236,7 +239,7 @@ extension ReceiptParser {
         let lines = normalized(observations)
         var header: String?
         var stamps: [Timestamp?] = []
-        var payments: [(index: Int, entry: LedgerEntry)] = []
+        var payments: [(start: Int, index: Int, entry: LedgerEntry)] = []
         for (index, line) in lines.enumerated() {
             let text = line.text
             if text.matches(monthHeader) { header = text }
@@ -251,28 +254,35 @@ extension ReceiptParser {
             guard let match = signedPrice.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
                   let amountRange = Range(match.range, in: content),
                   let cents = Money.cents(content.substring(match, 3)) else { continue }
+            var start = index
             var name = String(content[..<amountRange.lowerBound])
             if name.isEmpty, index > 0 {
                 let previous = lines[index - 1].text
-                if !previous.matches(signedPrice), stamps[index - 1] == nil { name = previous }
+                if payments.last?.index != index - 1, !previous.matches(signedPrice), stamps[index - 1] == nil {
+                    name = previous
+                    start = index - 1
+                }
             }
             guard !name.hasAny(["合计", "总计", "余额", "总收入", "总支出", "优惠", "原价", "实付金额", "订单金额"]),
                   !name.uppercased().hasAny(["$", "€", "£", "USD", "HKD", "JPY", "港币", "美元", "日元", "欧元"]) else { continue }
             let sign = content.substring(match, 1) + content.substring(match, 2)
             let entry = LedgerEntry(direction: sign == "+" ? .income : .expense, cents: cents,
-                                    merchant: name, category: Category.infer(from: name), date: now)
-            payments.append((index, entry))
+                                    merchant: name, date: now)
+            payments.append((start, index, entry))
         }
         guard payments.count >= 2 else { return [] }
         var hasDate = false
         var drafts: [ReceiptDraft] = []
         for (position, payment) in payments.enumerated() {
             let index = payment.index
-            let end = payments.dropFirst(position + 1).first?.index ?? lines.count
+            let end = payments.dropFirst(position + 1).first?.start ?? lines.count
             let dateIndex = (index..<end).first { stamps[$0] != nil }
             if dateIndex != nil { hasDate = true }
             let date = dateIndex.flatMap { stamps[$0]?.value }
             var entry = payment.entry
+            // Use only this row's description, never the next merchant on a split amount line.
+            let details = lines[(index + 1)..<end].map(\.text)
+            entry.category = Category.infer(from: entry.merchant, details: details, direction: entry.direction)
             entry.date = date ?? now
             var reason: String?
             if date == nil || entry.date > now.addingTimeInterval(300) {

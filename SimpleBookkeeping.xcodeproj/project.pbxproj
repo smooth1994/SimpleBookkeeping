@@ -10,9 +10,7 @@
 		04EC304D30DBF20F00ED6DFC /* GuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC304530DBF20F00ED6DFC /* GuideView.swift */; };
 		04EC304E30DBF20F00ED6DFC /* JianLedgerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC304730DBF20F00ED6DFC /* JianLedgerApp.swift */; };
 		04EC304F30DBF20F00ED6DFC /* Landscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC304830DBF20F00ED6DFC /* Landscape.swift */; };
-		E901305030DBF20F00ED6DFC /* ExpenseReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E901304930DBF20F00ED6DFC /* ExpenseReport.swift */; };
 		04EC305030DBF20F00ED6DFC /* LedgerHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC304930DBF20F00ED6DFC /* LedgerHome.swift */; };
-		DA82305030DBF20F00ED6DFC /* LedgerSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */; };
 		04EC305130DBF20F00ED6DFC /* LedgerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC304A30DBF20F00ED6DFC /* LedgerViews.swift */; };
 		04EC305230DBF20F00ED6DFC /* PhotoPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC304B30DBF20F00ED6DFC /* PhotoPicker.swift */; };
 		04EC305330DBF20F00ED6DFC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04EC304430DBF20F00ED6DFC /* Assets.xcassets */; };
@@ -30,13 +28,15 @@
 		04EC306B30DBF21500ED6DFC /* ReceiptScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305E30DBF21500ED6DFC /* ReceiptScanner.swift */; };
 		04EC306C30DBF21500ED6DFC /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305F30DBF21500ED6DFC /* Style.swift */; };
 		04EC307030DBF21700ED6DFC /* LedgerStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC306D30DBF21700ED6DFC /* LedgerStoreTests.swift */; };
-		DA83307030DBF21700ED6DFC /* LedgerSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */; };
 		04EC307130DBF21700ED6DFC /* ReceiptParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC306E30DBF21700ED6DFC /* ReceiptParserTests.swift */; };
 		3E235A6A1E7E669B744AEEB1 /* Pods_LedgerDependencies_SimpleBookkeeping.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8483A69C9F5FEC85AF490CB5 /* Pods_LedgerDependencies_SimpleBookkeeping.framework */; };
 		5432E4B1D14E69BDD397CFCD /* Pods_SimpleBookkeepingTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E82AD5E17914E60A18AB9B9 /* Pods_SimpleBookkeepingTests.framework */; };
 		AA1000000000000000000001 /* SimpleBookkeepingShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA2000000000000000000002 /* SimpleBookkeepingShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B490306130DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		B490306730DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
+		DA82305030DBF20F00ED6DFC /* LedgerSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */; };
+		DA83307030DBF21700ED6DFC /* LedgerSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */; };
+		E901305030DBF20F00ED6DFC /* ExpenseReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E901304930DBF20F00ED6DFC /* ExpenseReport.swift */; };
 		FD853040DB721DCE6FCBEE95 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */; };
 /* End PBXBuildFile section */
 
@@ -77,9 +77,7 @@
 		04EC304630DBF20F00ED6DFC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		04EC304730DBF20F00ED6DFC /* JianLedgerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JianLedgerApp.swift; sourceTree = "<group>"; };
 		04EC304830DBF20F00ED6DFC /* Landscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Landscape.swift; sourceTree = "<group>"; };
-		E901304930DBF20F00ED6DFC /* ExpenseReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpenseReport.swift; sourceTree = "<group>"; };
 		04EC304930DBF20F00ED6DFC /* LedgerHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerHome.swift; sourceTree = "<group>"; };
-		DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSearch.swift; sourceTree = "<group>"; };
 		04EC304A30DBF20F00ED6DFC /* LedgerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerViews.swift; sourceTree = "<group>"; };
 		04EC304B30DBF20F00ED6DFC /* PhotoPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPicker.swift; sourceTree = "<group>"; };
 		04EC305530DBF21100ED6DFC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -91,7 +89,6 @@
 		04EC305E30DBF21500ED6DFC /* ReceiptScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptScanner.swift; sourceTree = "<group>"; };
 		04EC305F30DBF21500ED6DFC /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		04EC306D30DBF21700ED6DFC /* LedgerStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerStoreTests.swift; sourceTree = "<group>"; };
-		DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSearchTests.swift; sourceTree = "<group>"; };
 		04EC306E30DBF21700ED6DFC /* ReceiptParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptParserTests.swift; sourceTree = "<group>"; };
 		090DD8A25ECEA0815ED29BFB /* Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeepingShare/Pods-LedgerDependencies-SimpleBookkeepingShare.release.xcconfig"; sourceTree = "<group>"; };
 		0C4DB1DF61788CBA0645AE7F /* Pods-SimpleBookkeepingTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SimpleBookkeepingTests.release.xcconfig"; path = "Target Support Files/Pods-SimpleBookkeepingTests/Pods-SimpleBookkeepingTests.release.xcconfig"; sourceTree = "<group>"; };
@@ -106,7 +103,10 @@
 		AA2000000000000000000004 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		AA2000000000000000000005 /* Ledger.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ledger.entitlements; sourceTree = "<group>"; };
 		B490305A30DBF21500ED6DFC /* BatchReviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchReviewController.swift; sourceTree = "<group>"; };
+		DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSearch.swift; sourceTree = "<group>"; };
+		DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSearchTests.swift; sourceTree = "<group>"; };
 		E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_LedgerDependencies_SimpleBookkeepingShare.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		E901304930DBF20F00ED6DFC /* ExpenseReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpenseReport.swift; sourceTree = "<group>"; };
 		F970DCAD475C5271A7D13522 /* Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -588,7 +588,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
-				DEVELOPMENT_TEAM = 66M88PL895;
+				DEVELOPMENT_TEAM = 4NX335G8BX;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(LEDGER_DISPLAY_NAME)";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -606,7 +606,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Config/Ledger.entitlements;
-				DEVELOPMENT_TEAM = 66M88PL895;
+				DEVELOPMENT_TEAM = 4NX335G8BX;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(LEDGER_DISPLAY_NAME)";
 				LD_RUNPATH_SEARCH_PATHS = (

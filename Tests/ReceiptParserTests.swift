@@ -172,3 +172,56 @@ extension ReceiptParserTests {
         XCTAssertEqual(drafts.map { $0.reviewReason == nil }, [true, false, true])
     }
 }
+
+extension ReceiptParserTests {
+    func testCommonMerchantsAndPaymentPurposes() {
+        let examples: [(SimpleBookkeeping.Category, [String])] = [
+            (.dining, ["美团平台商户", "美团", "饿了么", "深圳市龙华区炙禾东北烧烤店", "沙县小吃", "霸王茶姬", "ＫＦＣ", "LUCKIN COFFEE"]),
+            (.shopping, ["京东商城平台商户", "山姆会员商店", "美团优选", "美团闪购", "盒马鲜生", "美宜佳"]),
+            (.transit, ["中铁网络", "深圳通", "美 团 单 车", "深圳市十二号线轨道交通有限…", "高德打车", "哈啰骑行"]),
+            (.health, ["美团买药", "京东健康", "海王星辰"]),
+            (.daily, ["顺丰速运", "南方电网", "话费充值", "中国移动"]),
+            (.leisure, ["腾讯视频会员", "万达影城"]),
+            (.lodging, ["美团酒店", "亚朵酒店"]),
+            (.education, ["新华书店", "培训费"]),
+            (.transfer, ["转账", "转账给小林", "微信转账"]),
+            (.redPacket, ["微信红包", "群红包"]),
+            (.other, ["微信支付", "扫码付款", "财付通", "王先生", ""])
+        ]
+        for (category, merchants) in examples {
+            for merchant in merchants {
+                XCTAssertEqual(SimpleBookkeeping.Category.infer(from: merchant, direction: .expense), category, merchant)
+            }
+        }
+    }
+
+    func testClassificationUsesSpecificContextAndIgnoresPaymentMetadata() {
+        let cases: [(String, SimpleBookkeeping.Category)] = [
+            ("美团平台商户\n商品说明 单车骑行", .transit),
+            ("美团平台商户\n商品 美团买药", .health),
+            ("美团外卖\n红包抵扣 2元", .dining),
+            ("商户名称 街角咖啡\n支付方式 京东白条", .dining),
+            ("商户名称 小林\n支付方式 京东白条\n订单号 123061688", .other),
+            ("转账给小林\n转账说明 房租", .daily),
+            ("商户名称 青松\n商品说明 学费", .education)
+        ]
+        for (text, category) in cases {
+            let draft = parse("支付成功\n实付金额 ¥23.50\n\(text)\n交易时间 2025年6月2日 10:30")
+            XCTAssertEqual(draft.entry.category, category, text)
+            XCTAssertEqual(draft.entry.cents, 2350)
+            XCTAssertEqual(draft.entry.direction, .expense)
+        }
+        XCTAssertEqual(parse("退款成功\n商户名称 美团外卖\n退款金额 ¥19.00").entry.category, .refund)
+        XCTAssertEqual(parse("工资到账\n转账收款\n+¥100.00").entry.category, .salary)
+    }
+
+    func testStatementDescriptionsAreIsolatedEvenWithSplitMerchantAndPrice() {
+        let rows = ["美团平台商户 -3.00", "单车骑行", "12月23日 20:00", "个人收款 -5.00", "12月23日 19:00",
+                    "中铁网络", "-50.00", "12月23日 18:00", "微信红包 +8.00", "12月23日 17:00",
+                    "转账给小林 -1200.00", "备注：房租", "12月23日 16:00"]
+        let entries = ReceiptParser.parseList(rows.map { ReceiptLine(text: $0) }, now: now).map(\.entry)
+        XCTAssertEqual(entries.map(\.category), [.transit, .other, .transit, .redPacket, .daily])
+        XCTAssertEqual(entries.map(\.direction), [.expense, .expense, .expense, .income, .expense])
+        XCTAssertEqual(entries.map(\.cents), [300, 500, 5000, 800, 120000])
+    }
+}

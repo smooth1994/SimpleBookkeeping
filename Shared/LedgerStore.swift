@@ -169,6 +169,34 @@ actor LedgerStore {
         }
     }
 
+    func categorySuggestions(for entries: [LedgerEntry]) -> [LedgerEntry] {
+        var suggestions: [LedgerEntry] = []
+        for entry in entries where entry.category == .other {
+            if Task.isCancelled { return [] }
+            var suggestion = entry
+            suggestion.category = entry.suggestedCategory
+            if suggestion.category != .other { suggestions.append(suggestion) }
+        }
+        return suggestions
+    }
+
+    /// Apply only reviewed suggestions. Do not overwrite a concurrent edit or insert a missing row.
+    func applyCategorySuggestions(_ suggestions: [LedgerEntry]) throws -> Int {
+        let table = Self.table
+        var updated = 0
+        try connect().run(transaction: { handle in
+            for entry in suggestions where entry.category != .other {
+                let row = LedgerRow(entry)
+                try handle.update(table: table, on: Key.category, with: row,
+                    where: Key.id == row.id && Key.category == Category.other.rawValue &&
+                        Key.merchant == row.merchant && Key.note == row.note &&
+                        Key.direction == row.direction && Key.cents == row.cents && Key.timestamp == row.timestamp)
+                updated += Int(handle.changes)
+            }
+        })
+        return updated
+    }
+
     func saveBatch(_ entries: [LedgerEntry]) throws -> [LedgerEntry] {
         guard entries.allSatisfy({ $0.cents > 0 }) else { throw LedgerError.invalidAmount }
         var saved: [LedgerEntry] = []
