@@ -2,11 +2,10 @@ import Foundation
 import WCDBSwift
 
 enum LedgerError: LocalizedError {
-    case groupUnavailable, storage, invalidAmount, entryMissing, unreadableImage, recognitionFailed
+    case storage, invalidAmount, entryMissing, unreadableImage, recognitionFailed
 
     var errorDescription: String? {
         switch self {
-        case .groupUnavailable: return "无法打开共享账本。请检查主应用和分享扩展的 App Group 配置。"
         case .storage: return "无法读写本地账本，请检查可用空间后重试。"
         case .invalidAmount: return "请填写大于零的金额，最多保留两位小数。"
         case .entryMissing: return "这条记录已不存在，请返回账单刷新。"
@@ -79,19 +78,18 @@ actor LedgerStore {
     private var database: Database?
 
     init(file: URL? = nil) {
-        if let file {
-            self.file = file
-        } else if let group = Bundle.main.object(forInfoDictionaryKey: "LedgerAppGroup") as? String {
-            self.file = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
-                .appendingPathComponent("ledger.db")
-        } else {
-            self.file = nil
-        }
+        self.file = file
+    }
+
+    static func localFile(in manager: FileManager = .default) throws -> URL {
+        let directory = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                        appropriateFor: nil, create: true)
+        return directory.appendingPathComponent("ledger.db")
     }
 
     private func connect() throws -> Database {
         if let database { return database }
-        guard let file else { throw LedgerError.groupUnavailable }
+        let file = try self.file ?? Self.localFile()
         let db = Database(at: file)
         try db.create(table: Self.table, of: LedgerRow.self)
         database = db
@@ -187,10 +185,13 @@ actor LedgerStore {
         try connect().run(transaction: { handle in
             for entry in suggestions where entry.category != .other {
                 let row = LedgerRow(entry)
-                try handle.update(table: table, on: Key.category, with: row,
-                    where: Key.id == row.id && Key.category == Category.other.rawValue &&
-                        Key.merchant == row.merchant && Key.note == row.note &&
-                        Key.direction == row.direction && Key.cents == row.cents && Key.timestamp == row.timestamp)
+                // Compare the persisted dates in Swift. Rendering fractional seconds as
+                // SQL literals can round them and skip a record that has not changed.
+                var original = entry
+                original.category = .other
+                guard let current: LedgerRow = try handle.getObject(fromTable: table, where: Key.id == row.id),
+                      try current.entry() == original else { continue }
+                try handle.update(table: table, on: Key.category, with: row, where: Key.id == row.id)
                 updated += Int(handle.changes)
             }
         })

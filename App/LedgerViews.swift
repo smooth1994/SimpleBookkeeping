@@ -131,8 +131,8 @@ final class EmptyMonth: UIView {
         art.backgroundColor = .clear
         art.snp.makeConstraints { $0.width.equalTo(150); $0.height.equalTo(116) }
         let button = UIButton(type: .system)
-        button.setTitle("  也可以从其他 App 分享图片  ›", for: .normal)
-        button.setImage(UIImage(systemName: "square.and.arrow.up", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13)), for: .normal)
+        button.setTitle("  如何用图片记账  ›", for: .normal)
+        button.setImage(UIImage(systemName: "questionmark.circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13)), for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
         button.addAction(UIAction { _ in help() }, for: .touchUpInside)
         let stack = UIStackView([art, UILabel("这个月还没有账单", size: 17, weight: .semibold),

@@ -2,6 +2,7 @@ import SnapKit
 import UIKit
 
 final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDelegate {
+    var pendingImages: [URL] = []
     private var month = Date()
     private var days: [LedgerDay] = []
     private var loadTask: Task<Void, Never>?
@@ -81,6 +82,11 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         table.refreshControl?.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
         makeHeader()
         reload()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        reviewPendingImages()
     }
 
     private func makeHeader() {

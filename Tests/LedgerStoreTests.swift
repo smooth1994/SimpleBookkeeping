@@ -291,6 +291,24 @@ final class ExpenseReportTests: XCTestCase {
 }
 
 extension LedgerStoreTests {
+    func testCategoryUpdatesRespectFractionalTimestampsAndConcurrentDateEdits() async throws {
+        let store = LedgerStore(file: file)
+        let entries = (1...20).map { offset in
+            LedgerEntry(cents: 300, merchant: "城市地铁",
+                        date: Date(timeIntervalSince1970: 1_798_123_412 + Double(offset) / 1000000))
+        }
+        _ = try await store.saveBatch(entries)
+        let saved = try await store.search(LedgerQuery())
+        let suggestions = await store.categorySuggestions(for: saved)
+        var changed = try XCTUnwrap(saved.first)
+        changed.date = changed.date.addingTimeInterval(60)
+        _ = try await store.save(changed, editing: true)
+        let count = try await store.applyCategorySuggestions(suggestions)
+        XCTAssertEqual(count, entries.count - 1)
+        let unchanged = try await store.search(LedgerQuery(category: .other))
+        XCTAssertEqual(unchanged, [changed])
+    }
+
     func testHistoricalSuggestionsRequireConfirmationAndPreserveEdits() async throws {
         let store = LedgerStore(file: file)
         let entries = [
@@ -364,5 +382,54 @@ extension LedgerStoreTests {
         XCTAssertEqual(Set(entries.compactMap(\.fingerprint)).count, positions.count)
         let before = try await store.search(LedgerQuery())
         XCTAssertTrue(before.isEmpty)
+    }
+}
+
+extension LedgerStoreTests {
+    func testLocalStoreOpensWithoutAppGroup() async throws {
+        let url = try LedgerStore.localFile()
+        let expected = try XCTUnwrap(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        XCTAssertEqual(url, expected.appendingPathComponent("ledger.db"))
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "LedgerAppGroup"))
+        _ = try await LedgerStore().entries(in: Date())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testReopeningSandboxLedgerPreservesEntries() async throws {
+        let local = try LedgerStore.localFile().deletingLastPathComponent()
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: local) }
+        let url = local.appendingPathComponent("ledger.db")
+        let entry = LedgerEntry(cents: 750, merchant: "测试商户", category: .shopping, fingerprint: "sandbox-test")
+        _ = try await LedgerStore(file: url).save(entry)
+        let another = LedgerStore(file: url)
+        let stored = try await another.entries(in: entry.date)
+        XCTAssertEqual(stored.map(\.id), [entry.id])
+        XCTAssertEqual(stored.map(\.cents), [750])
+        let duplicate = try await another.existing(fingerprint: "sandbox-test")
+        XCTAssertEqual(duplicate?.merchant, entry.merchant)
+    }
+
+    @MainActor
+    func testOpeningImageFromFilesRequestsReview() async throws {
+        let url = folder.appendingPathComponent("账单.png")
+        try XCTUnwrap(paymentImage().pngData()).write(to: url)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let home = LedgerHome()
+        home.openImages([url])
+        XCTAssertEqual(home.pendingImages, [url])
+        window.rootViewController = home
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0..<250 where home.presentedViewController == nil {
+            try await Task.sleep(nanoseconds: 40_000_000)
+        }
+        let nav = try XCTUnwrap(home.presentedViewController as? UINavigationController)
+        XCTAssertTrue(nav.topViewController is BatchReviewController)
+        XCTAssertEqual(nav.modalPresentationStyle, .fullScreen)
+        XCTAssertTrue(home.pendingImages.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 }

@@ -20,7 +20,7 @@ final class BatchReviewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "核对多笔账单"
+        title = batch.items.count == 1 ? "核对账单" : "核对多笔账单"
         view.backgroundColor = .canvas
         view.tintColor = .action
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "取消", style: .plain, target: self, action: #selector(cancel))

@@ -17,13 +17,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.tintColor = .action
-        window.rootViewController = LedgerHome()
+        let home = LedgerHome()
+        window.rootViewController = home
         self.window = window
         window.makeKeyAndVisible()
+        home.openImages(connectionOptions.urlContexts.map(\.url))
+    }
+
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        (window?.rootViewController as? LedgerHome)?.openImages(contexts.map(\.url))
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
-        // The share extension can modify the ledger while this process is suspended.
         (window?.rootViewController as? LedgerHome)?.reload()
     }
 }
