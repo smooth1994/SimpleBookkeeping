@@ -325,3 +325,44 @@ extension LedgerStoreTests {
         XCTAssertEqual(all.count, 5)
     }
 }
+
+extension LedgerStoreTests {
+    func testLongStatementAcrossTileBoundaries() async throws {
+        let store = LedgerStore(file: file)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        // Put the merchant and its timestamp on opposite sides of a tile boundary.
+        let positions = [18, 560, 1150, 1736, 2250]
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 420, height: 2352), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 420, height: 2352))
+            for (i, top) in positions.enumerated() {
+                let credit = i == 2
+                let style: [NSAttributedString.Key: Any] = [
+                    .font: UIFont.systemFont(ofSize: 18, weight: .medium), .foregroundColor: UIColor.black
+                ]
+                ("城市地铁" as NSString).draw(at: CGPoint(x: 86, y: top), withAttributes: style)
+                var price = style
+                if credit { price[.foregroundColor] = UIColor.orange }
+                ((credit ? "+12.00" : "-3.00") as NSString).draw(at: CGPoint(x: 327, y: top), withAttributes: price)
+                ("11月23日 1\(i):15" as NSString).draw(at: CGPoint(x: 86, y: top + 33),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 16), .foregroundColor: UIColor.lightGray])
+            }
+        }
+        var steps: [Int] = []
+        let result = try await ReceiptScanner.importImage(XCTUnwrap(image.pngData()), store: store) { part, _ in
+            steps.append(part)
+        }
+        guard case .batch(let batch) = result else { return XCTFail("长图应进入多笔核对页") }
+        XCTAssertGreaterThan(steps.count, 1)
+        XCTAssertEqual(steps, Array(0..<steps.count).map { $0 + 1 })
+        let entries = batch.items.map(\.entry)
+        XCTAssertEqual(entries.map(\.cents), [300, 300, 1200, 300, 300])
+        XCTAssertEqual(entries.map(\.direction), [.expense, .expense, .income, .expense, .expense])
+        XCTAssertEqual(entries.map { Calendar.ledger.component(.hour, from: $0.date) }, [10, 11, 12, 13, 14])
+        XCTAssertEqual(Set(entries.compactMap(\.fingerprint)).count, positions.count)
+        let before = try await store.search(LedgerQuery())
+        XCTAssertTrue(before.isEmpty)
+    }
+}

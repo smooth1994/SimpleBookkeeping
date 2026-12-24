@@ -197,12 +197,17 @@ actor LedgerStore {
         return updated
     }
 
-    func saveBatch(_ entries: [LedgerEntry]) throws -> [LedgerEntry] {
+    func saveBatch(_ entries: [LedgerEntry], skipExistingIDs: Bool = false) throws -> [LedgerEntry] {
         guard entries.allSatisfy({ $0.cents > 0 }) else { throw LedgerError.invalidAmount }
         var saved: [LedgerEntry] = []
         let table = Self.table
         try connect().run(transaction: { handle in
             for entry in entries {
+                // CSV backups preserve IDs. Recheck inside the transaction after preview.
+                if skipExistingIDs,
+                   let _: LedgerRow = try handle.getObject(fromTable: table, where: Key.id == entry.id.uuidString) {
+                    continue
+                }
                 if let key = entry.fingerprint,
                    let _: LedgerRow = try handle.getObject(fromTable: table, where: Key.fingerprint == key) {
                     continue

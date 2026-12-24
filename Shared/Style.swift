@@ -111,6 +111,10 @@ final class ScanProgress: UIView {
         status.text = "正在识别第 \(current) / \(total) 张"
     }
 
+    func setTileProgress(_ part: Int, total: Int) {
+        status.text = "正在识别长图  \(part) / \(total)"
+    }
+
     init(cancellable: Bool = false) {
         super.init(frame: .zero)
         backgroundColor = UIColor.black.withAlphaComponent(0.18)

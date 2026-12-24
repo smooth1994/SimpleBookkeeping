@@ -225,3 +225,18 @@ extension ReceiptParserTests {
         XCTAssertEqual(entries.map(\.cents), [300, 500, 5000, 800, 120000])
     }
 }
+
+extension ReceiptParserTests {
+    func testLongStatementFlagsRepeatedAndDamagedRows() {
+        let rows = ["地铁 -3.00", "11月30日 19:14", "地铁 -3.00", "11月30日 19:14",
+                    "地铁 -3.00", "11月30日 08:53", "商家 -32 00", "11月29日 18:05",
+                    "中铁网络 -310.00", "11月28日 14:28 已退款(¥72.00)", "中铁网络-退款 +72.00", "11月28日 14:38",
+                    "早餐 -6.00", "11月27日 09:0"]
+        var lines = rows.map { ReceiptLine(text: $0) }
+        lines[6].brokenAmount = true
+        let drafts = ReceiptParser.parseList(lines, now: now, longImage: true)
+        XCTAssertEqual(drafts.map(\.entry.cents), [300, 300, 300, 0, 31000, 7200, 600])
+        XCTAssertEqual(drafts.map { $0.reviewReason != nil }, [false, true, false, true, false, false, true])
+        XCTAssertEqual(drafts.last(where: { $0.entry.direction == .income })?.entry.category, .refund)
+    }
+}

@@ -27,7 +27,10 @@ final class ShareViewController: UIViewController {
             do {
                 guard let provider else { throw LedgerError.unreadableImage }
                 let data = try await ReceiptScanner.imageData(from: provider)
-                switch try await ReceiptScanner.importImage(data) {
+                let result = try await ReceiptScanner.importImage(data) { [weak progress] part, total in
+                    Task { @MainActor in progress?.setTileProgress(part, total: total) }
+                }
+                switch result {
                 case .batch(let batch):
                     let controller = BatchReviewController(batch: batch, onCancel: { [weak self] in
                         self?.finish()

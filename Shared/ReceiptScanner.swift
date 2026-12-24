@@ -61,15 +61,28 @@ enum ReceiptScanner {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func scan(_ data: Data) throws -> (drafts: [ReceiptDraft], image: UIImage) {
+    private static func scan(_ data: Data, progress: ((Int, Int) -> Void)? = nil) throws -> (drafts: [ReceiptDraft], image: UIImage) {
         let image = try thumbnail(data)
         let preview = UIImage(cgImage: image)
-        guard let lines = try? readText(image) else {
+        let long = image.height > image.width * 3
+        let lines: [ReceiptLine]
+        do {
+            lines = long ? try readLongImage(image, progress: progress) : try readText(image).map(\.line)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
             let draft = ReceiptDraft(entry: LedgerEntry(), reviewReason: LedgerError.recognitionFailed.localizedDescription)
             return ([draft], preview)
         }
-        let list = ReceiptParser.parseList(lines)
-        return (list.isEmpty ? [ReceiptParser.parse(lines)] : list, preview)
+        try Task.checkCancellation()
+        let list = ReceiptParser.parseList(lines, longImage: long)
+        if !list.isEmpty { return (list, preview) }
+        var single = ReceiptParser.parse(lines)
+        if long {
+            if lines.contains(where: \.brokenAmount) { single.entry.cents = 0 }
+            single.reviewReason = "长图未识别出多笔明细，请对照原图核对。"
+        }
+        return ([single], preview)
     }
 
     /// Scan sequentially so only one full-resolution provider image is needed at a time.
@@ -120,11 +133,12 @@ enum ReceiptScanner {
         return BatchReview(photos: photos)
     }
 
-    static func importImage(_ data: Data, store: LedgerStore = .shared) async throws -> ImportResult {
+    static func importImage(_ data: Data, store: LedgerStore = .shared,
+                            progress: ((Int, Int) -> Void)? = nil) async throws -> ImportResult {
         let key = fingerprint(data)
         if let existing = try await store.existing(fingerprint: key) { return .duplicate(existing) }
         try Task.checkCancellation()
-        let (drafts, image) = try scan(data)
+        let (drafts, image) = try scan(data, progress: progress)
         try Task.checkCancellation()
         if drafts.count > 1 {
             let items = try await store.reviewBatch(drafts, imageKey: key)
@@ -150,10 +164,20 @@ enum ReceiptScanner {
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int else { throw LedgerError.unreadableImage }
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        let (w, h) = (5...8).contains(orientation) ? (height, width) : (width, height)
+        guard w > 0, h > 0 else { throw LedgerError.unreadableImage }
+        // For scrolling captures, budget decoded pixels instead of shrinking the entire
+        // long edge to 2048. Upscaling and contrast adjustment happen one tile at a time.
+        var limit = min(2048, max(w, h))
+        if h > w * 3 {
+            let ratio = Double(h) / Double(w)
+            limit = min(h, 60000, Int(min(1200 * ratio, sqrt(8_000_000 * ratio))))
+        }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(2048, max(width, height)),
+            kCGImageSourceThumbnailMaxPixelSize: limit,
             kCGImageSourceShouldCacheImmediately: true
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
@@ -162,18 +186,138 @@ enum ReceiptScanner {
         return image
     }
 
-    private static func readText(_ image: CGImage) throws -> [ReceiptLine] {
+    private struct TextRow {
+        var line: ReceiptLine
+        var center: CGFloat
+        var height: CGFloat
+        var margin: CGFloat
+    }
+
+    private static func readLongImage(_ image: CGImage, progress: ((Int, Int) -> Void)?) throws -> [ReceiptLine] {
+        let step = max(1, image.width * 14 / 10)
+        let padding = image.width * 15 / 100
+        let count = (image.height + step - 1) / step
+        var rows: [TextRow] = []
+        for index in 0..<count {
+            try Task.checkCancellation()
+            progress?(index + 1, count)
+            let start = max(0, index * step - padding)
+            let end = min(image.height, (index + 1) * step + padding)
+            try autoreleasepool {
+                let rect = CGRect(x: 0, y: start, width: image.width, height: end - start)
+                guard let tile = image.cropping(to: rect) else { throw LedgerError.unreadableImage }
+                let enlarged = try prepareTile(tile)
+                let scale = CGFloat(tile.height) / CGFloat(enlarged.height)
+                var recognized = try readText(enlarged, statement: true)
+                // A faint timestamp sometimes loses one digit. Retry only those tiles
+                // at higher contrast and replace only a matching, complete timestamp.
+                let incomplete = recognized.indices.filter { index in
+                    let text = recognized[index].line.text
+                    return text.contains("月") && text.contains("日") &&
+                        text.range(of: #"\d{1,2}[:：]\d{2}"#, options: .regularExpression) == nil
+                }
+                if !incomplete.isEmpty {
+                    try Task.checkCancellation()
+                    let retry = try prepareTile(tile, contrast: 3)
+                    let alternatives = try readText(retry, statement: true)
+                    for index in incomplete {
+                        let row = recognized[index]
+                        if let match = alternatives.first(where: {
+                            abs($0.center - row.center) < row.height * 0.5 &&
+                            $0.line.text.range(of: #"\d{1,2}月\d{1,2}日\s*\d{1,2}[:：]\d{2}"#, options: .regularExpression) != nil
+                        }) {
+                            recognized[index] = match
+                        }
+                    }
+                }
+                for var row in recognized {
+                    row.center = CGFloat(start) + row.center * scale
+                    row.height *= scale
+                    row.margin *= scale
+                    // Keep overlap on both sides of the seam, but discard partial edge glyphs.
+                    if start > 0 && row.center < CGFloat(start + padding / 2) { continue }
+                    if end < image.height && row.center >= CGFloat(end - padding / 2) { continue }
+                    rows.append(row)
+                }
+            }
+        }
+        // Merge by original position, never by amount or merchant. A date and its
+        // transaction can come from different tiles. Parse only after stitching.
+        var stitched: [TextRow] = []
+        for row in rows.sorted(by: { $0.center < $1.center }) {
+            if let last = stitched.last, row.center - last.center < min(last.height, row.height) * 0.48 {
+                if row.margin > last.margin { stitched[stitched.count - 1] = row }
+            } else {
+                stitched.append(row)
+            }
+        }
+        // A scrolling screenshot itself may have a bad join: a full row, the
+        // clipped top of the next row, then the same full row again.
+        var result: [ReceiptLine] = []
+        var i = 0
+        while i < stitched.count {
+            let row = stitched[i]
+            if i + 4 < stitched.count,
+               row.line.text == stitched[i + 3].line.text,
+               stitched[i + 1].line.text.filter({ !$0.isWhitespace }) == stitched[i + 4].line.text.filter({ !$0.isWhitespace }),
+               stitched[i + 1].line.text.contains(":"),
+               !stitched[i + 2].line.text.contains("日"),
+               (stitched[i + 2].line.brokenAmount || stitched[i + 2].line.confidence < 0.5),
+               stitched[i + 3].center - stitched[i + 2].center < 2 * row.height {
+                i += 3
+                continue
+            }
+            result.append(row.line)
+            i += 1
+        }
+        return result
+    }
+
+    private static func prepareTile(_ tile: CGImage, contrast: Int = 2) throws -> CGImage {
+        let width = max(tile.width, min(960, tile.width * 4))
+        let height = max(1, tile.height * width / tile.width)
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+              let data = context.data else { throw LedgerError.unreadableImage }
+        context.interpolationQuality = .high
+        context.draw(tile, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // Gray timestamps and yellow credits are easily lost on white. Use the
+        // darkest channel and double contrast. Leave dark-mode screenshots intact.
+        let pixels = data.assumingMemoryBound(to: UInt8.self)
+        let sample = stride(from: 0, to: width * height * 4, by: 4 * 127)
+        let bright = sample.reduce(0) { $0 + (pixels[$1 + 1] > 170 ? 1 : 0) }
+        if bright > width * height / 254 {
+            let levels = (0...255).map { UInt8(clamping: 255 - (255 - $0) * contrast) }
+            var offset = 0
+            while offset < width * height * 4 {
+                let low = min(pixels[offset], pixels[offset + 1], pixels[offset + 2])
+                let value = levels[Int(low)]
+                pixels[offset] = value
+                pixels[offset + 1] = value
+                pixels[offset + 2] = value
+                offset += 4
+            }
+        }
+        guard let output = context.makeImage() else { throw LedgerError.unreadableImage }
+        return output
+    }
+
+    private static func readText(_ image: CGImage, statement: Bool = false) throws -> [TextRow] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.recognitionLanguages = ["zh-Hans", "en-US"]
-        request.customWords = ["实付金额", "交易时间", "付款成功", "微信支付", "支付宝", "商户全称"]
+        if !statement {
+            request.customWords = ["实付金额", "交易时间", "付款成功", "微信支付", "支付宝", "商户全称"]
+        }
         try VNImageRequestHandler(cgImage: image).perform([request])
         // Tall, isolated glyphs at the far left of a statement are often payment logos.
         let observations = (request.results ?? []).filter { item in
             let box = item.boundingBox
             let height = box.height * CGFloat(image.height)
             let isLogo = box.maxX < 0.18 && height > CGFloat(image.width) * 0.06
+            if statement && box.maxX <= 0.19 && height > CGFloat(image.width) * 0.05 { return false }
             return !isLogo || item.topCandidates(1).first?.string.count != 1
         }.sorted { $0.boundingBox.midY > $1.boundingBox.midY }
         // Vision may return the label and right-aligned value as separate blocks.
@@ -189,7 +333,13 @@ enum ReceiptScanner {
         return rows.compactMap { row in
             let pieces = row.sorted { $0.boundingBox.minX < $1.boundingBox.minX }.compactMap { $0.topCandidates(1).first }
             guard let confidence = pieces.map(\.confidence).min() else { return nil }
-            return ReceiptLine(text: pieces.map(\.string).joined(separator: " "), confidence: confidence)
+            let center = (1 - row[0].boundingBox.midY) * CGFloat(image.height)
+            let text = pieces.map(\.string).joined(separator: " ")
+            // Do not turn a broken decimal such as "-32 00" into "-3200".
+            let brokenAmount = statement && text.range(of: #"[+−-]\d+\s+\d{2}$"#, options: .regularExpression) != nil
+            let line = ReceiptLine(text: text, confidence: confidence, brokenAmount: brokenAmount)
+            return TextRow(line: line, center: center, height: row[0].boundingBox.height * CGFloat(image.height),
+                           margin: min(center, CGFloat(image.height) - center))
         }
     }
 }

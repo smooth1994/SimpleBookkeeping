@@ -34,6 +34,21 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         let title = UILabel(Bundle.ledgerDisplayName, size: 27, weight: .bold)
         column.addSubview(title)
         title.snp.makeConstraints { $0.leading.equalTo(brand.snp.trailing).offset(9); $0.centerY.equalTo(brand) }
+        let menu = UIButton(type: .system)
+        menu.setImage(UIImage(systemName: "line.3.horizontal"), for: .normal)
+        menu.addAction(UIAction { [weak self] _ in self?.showFiles() }, for: .touchUpInside)
+        menu.tintColor = .action
+        menu.accessibilityIdentifier = "ledgerMenu"
+        menu.accessibilityLabel = Bundle.ledgerDisplayName + "，打开数据菜单"
+        menu.contentHorizontalAlignment = .trailing
+        title.isAccessibilityElement = false
+        column.addSubview(menu)
+        menu.snp.makeConstraints {
+            $0.leading.equalTo(brand)
+            $0.trailing.equalTo(title.snp.trailing).offset(30)
+            $0.centerY.equalTo(brand)
+            $0.height.equalTo(44)
+        }
         let help = UIButton.symbol("questionmark.circle", label: "如何用图片记账", size: 21) { [weak self] in self?.showHelp() }
         column.addSubview(help)
         help.snp.makeConstraints { $0.centerY.equalTo(brand); $0.trailing.equalToSuperview().inset(11) }
@@ -169,6 +184,14 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         notice.isHidden = true
         reload()
         table.setContentOffset(.zero, animated: false)
+    }
+
+    private func showFiles() {
+        let menu = LedgerFiles { [weak self] date, message in
+            if let date { self?.changeMonth(date) }
+            self?.showNotice(message, entry: nil)
+        }
+        menu.open(in: self)
     }
 
     private func showSearch() {

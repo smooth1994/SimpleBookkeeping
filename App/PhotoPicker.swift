@@ -18,7 +18,7 @@ extension LedgerHome: PHPickerViewControllerDelegate {
         picker.dismiss(animated: true) { [weak self] in
             guard let self, !results.isEmpty else { return }
             let providers = results.map(\.itemProvider)
-            let progress = ScanProgress(cancellable: providers.count > 1)
+            let progress = ScanProgress(cancellable: true)
             self.view.addSubview(progress)
             progress.snp.makeConstraints { $0.edges.equalToSuperview() }
             let scan = Task {
@@ -36,7 +36,11 @@ extension LedgerHome: PHPickerViewControllerDelegate {
                         return
                     }
                     let data = try await ReceiptScanner.imageData(from: providers[0])
-                    switch try await ReceiptScanner.importImage(data) {
+                    let result = try await ReceiptScanner.importImage(data) { [weak progress] part, total in
+                        Task { @MainActor in progress?.setTileProgress(part, total: total) }
+                    }
+                    try Task.checkCancellation()
+                    switch result {
                     case .batch(let batch): self.showBatch(batch)
                     case .recorded(let entry): self.saved(entry, message: "已自动记账")
                     case .duplicate(let entry): self.saved(entry, message: "已记过，未重复添加")

@@ -43,7 +43,9 @@ final class BatchReviewController: UIViewController {
             $0.top.horizontalEdges.equalTo(view.safeAreaLayoutGuide)
             $0.bottom.equalTo(footer.snp.top).offset(-16)
         }
-        let tip = batch.items.allSatisfy(\.recorded) ? "识别出的账单已全部记过。" : "勾选要保存的账单，轻点明细可修改。"
+        let pending = batch.items.filter { !$0.selected && !$0.recorded }.count
+        let tip = batch.items.allSatisfy(\.recorded) ? "识别出的账单已全部记过。" :
+            "共识别 \(batch.items.count) 笔" + (pending > 0 ? "，\(pending) 笔待核对" : "") + "。轻点明细可修改。"
         let header = UILabel(tip, size: 14, color: .secondaryLabel, lines: 0)
         let stack = UIStackView([header], spacing: 14)
         scroll.addSubview(stack)

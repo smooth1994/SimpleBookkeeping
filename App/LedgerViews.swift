@@ -178,7 +178,7 @@ final class LedgerCell: UITableViewCell {
     }
     required init?(coder: NSCoder) { fatalError("Use init(style:reuseIdentifier:)") }
 
-    func update(_ entry: LedgerEntry, first: Bool, last: Bool) {
+    func update(_ entry: LedgerEntry, first: Bool, last: Bool, showDate: Bool = false) {
         var corners: CACornerMask = []
         if first { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
         if last { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
@@ -188,8 +188,12 @@ final class LedgerCell: UITableViewCell {
         icon.image = UIImage(systemName: entry.category.symbol)
         icon.tintColor = tint
         name.text = entry.title
-        let time = entry.date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).hour().minute())
-        detail.text = [time, entry.merchant.isEmpty ? "" : entry.category.rawValue, entry.note].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        let format = Date.FormatStyle.dateTime.locale(Locale(identifier: "zh_CN")).hour().minute()
+        let time = entry.date.formatted(showDate ? format.year().month().day() : format)
+        let subtitle = [entry.merchant.isEmpty ? "" : entry.category.rawValue, entry.note].filter { !$0.isEmpty }
+        detail.numberOfLines = showDate ? 2 : 1
+        detail.text = [time, subtitle.joined(separator: "  ·  ")].filter { !$0.isEmpty }
+            .joined(separator: showDate ? "\n" : "  ·  ")
         amount.text = entry.signedAmount
         amount.textColor = entry.direction == .income ? .action : .ink
     }

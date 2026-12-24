@@ -254,7 +254,12 @@ final class ImagePreview: UIViewController, UIScrollViewDelegate {
         picture.contentMode = .scaleAspectFit
         picture.snp.makeConstraints {
             $0.edges.equalTo(scroll.contentLayoutGuide)
-            $0.size.equalTo(scroll.frameLayoutGuide)
+            $0.width.equalTo(scroll.frameLayoutGuide)
+            if let size = picture.image?.size, size.height > size.width * 3 {
+                $0.height.equalTo(picture.snp.width).multipliedBy(size.height / size.width)
+            } else {
+                $0.height.equalTo(scroll.frameLayoutGuide)
+            }
         }
     }
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }

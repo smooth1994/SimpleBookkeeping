@@ -3,6 +3,7 @@ import Foundation
 struct ReceiptLine {
     var text: String
     var confidence: Float = 1
+    var brokenAmount = false
 }
 
 struct ReceiptDraft {
@@ -42,7 +43,7 @@ struct ReceiptParser {
                 .replacingOccurrences(of: #"(?<!\d)\s+|\s+(?!(?:20\d{2}[年./-])?\d{1,2}[月./-]\d{1,2})"#,
                                       with: "", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : ReceiptLine(text: text, confidence: input.confidence)
+            return text.isEmpty ? nil : ReceiptLine(text: text, confidence: input.confidence, brokenAmount: input.brokenAmount)
         }
     }
 
@@ -230,12 +231,13 @@ struct ReceiptParser {
 }
 
 extension ReceiptParser {
+    private static let clockInRow = try! NSRegularExpression(pattern: #"\d{1,2}:\d{2}"#)
     private static let signedPrice = try! NSRegularExpression(pattern:
         #"(?:¥([+-])|([+-])¥?)((?:\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?)元?$"#)
 
     /// Pair a signed amount with its own date, stopping before the next payment.
     /// Multiple prices alone (e.g. an order and its discount) are not a statement.
-    static func parseList(_ observations: [ReceiptLine], now: Date = Date()) -> [ReceiptDraft] {
+    static func parseList(_ observations: [ReceiptLine], now: Date = Date(), longImage: Bool = false) -> [ReceiptDraft] {
         let lines = normalized(observations)
         var header: String?
         var stamps: [Timestamp?] = []
@@ -273,6 +275,7 @@ extension ReceiptParser {
         guard payments.count >= 2 else { return [] }
         var hasDate = false
         var drafts: [ReceiptDraft] = []
+        var seen = Set<String>()
         for (position, payment) in payments.enumerated() {
             let index = payment.index
             let end = payments.dropFirst(position + 1).first?.start ?? lines.count
@@ -285,12 +288,23 @@ extension ReceiptParser {
             entry.category = Category.infer(from: entry.merchant, details: details, direction: entry.direction)
             entry.date = date ?? now
             var reason: String?
-            if date == nil || entry.date > now.addingTimeInterval(300) {
+            if lines[index].brokenAmount {
+                entry.cents = 0
+                reason = "金额的小数点不清晰，请对照原图填写"
+            } else if date == nil || entry.date > now.addingTimeInterval(300) {
                 reason = "请核对交易时间"
             } else if entry.merchant.hasAny(["失败", "关闭", "取消", "待付款", "未支付", "退款中", "处理中", "待收款", "已退回", "撤销"]) {
                 reason = "请确认交易是否完成"
             } else if entry.merchant.isEmpty || lines[index].confidence < 0.5 || lines[dateIndex ?? index].confidence < 0.5 {
                 reason = "请对照原图核对"
+            }
+            if longImage, let dateIndex {
+                let key = "\(entry.date.timeIntervalSince1970)|\(entry.signedAmount)|\(entry.merchant)"
+                if !seen.insert(key).inserted {
+                    reason = "长图中有相同时间、商家和金额，请确认是否重复"
+                } else if !lines[dateIndex..<end].contains(where: { $0.text.matches(Self.clockInRow) }) {
+                    reason = "未读清交易时间，请对照原图核对"
+                }
             }
             drafts.append(ReceiptDraft(entry: entry, reviewReason: reason))
         }
