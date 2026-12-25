@@ -8,6 +8,43 @@ final class ReceiptParserTests: XCTestCase {
         ReceiptParser.parse(text.components(separatedBy: "\n").map { ReceiptLine(text: $0) }, now: now)
     }
 
+    func testSalaryScreenshotUsesNextMonthTenthAsPaymentDate() {
+        let draft = parse("薪资查询\n示例\n12345.67\n2026年6月")
+        XCTAssertNil(draft.reviewReason)
+        XCTAssertEqual(draft.entry.cents, 1_234_567)
+        XCTAssertEqual(draft.entry.direction, .income)
+        XCTAssertEqual(draft.entry.category, .salary)
+        XCTAssertTrue(draft.entry.merchant.isEmpty)
+        XCTAssertEqual(draft.entry.note, "2026年6月工资")
+        XCTAssertEqual(Calendar.ledger.dateComponents([.year, .month, .day], from: draft.entry.date),
+                       DateComponents(year: 2026, month: 7, day: 10))
+    }
+
+    func testSalaryAmountAndMonthOnOneLineAndDecemberRollover() {
+        let draft = parse("11:31 74\n〈 薪资查询 •\n￥12,345.67 2025年12月～")
+        XCTAssertNil(draft.reviewReason)
+        XCTAssertEqual(draft.entry.cents, 1_234_567)
+        XCTAssertEqual(draft.entry.note, "2025年12月工资")
+        XCTAssertEqual(draft.entry.date, Calendar.ledger.date(from: DateComponents(year: 2026, month: 1, day: 10)))
+        let uncertain = ReceiptParser.parse([ReceiptLine(text: "薪资查询"),
+            ReceiptLine(text: "12345.67 2026年6月～", confidence: 0.3)], now: now)
+        XCTAssertNotNil(uncertain.reviewReason)
+        XCTAssertEqual(uncertain.entry.cents, 1_234_567)
+        XCTAssertEqual(uncertain.entry.date, Calendar.ledger.date(from: DateComponents(year: 2026, month: 7, day: 10)))
+    }
+
+    func testUnclearSalaryAndOrdinaryReceipt() {
+        for row in ["12345.67", "2025年13月\n12345.67", "2025年6月\n2025年7月\n12345.67",
+                    "2025年6月\n100.00\n200.00", "2025年6月\n零", "2099年12月\n1000.00",
+                    "2025年6月\n待发放\n1000.00", "2025年6月\n$123.45"] {
+            XCTAssertNotNil(parse("薪资查询\n" + row).reviewReason, row)
+        }
+        let receipt = parse("支付成功\n商品：工资单打印\n实付金额 ¥2.00\n付款时间 2025-01-19")
+        XCTAssertEqual(receipt.entry.direction, .expense)
+        XCTAssertEqual(receipt.entry.cents, 200)
+        XCTAssertEqual(receipt.entry.date, Calendar.ledger.date(from: DateComponents(year: 2025, month: 1, day: 19)))
+    }
+
     func testPriceWithDiscountAndBalance() {
         let draft = parse("支付成功\n商户名称：松间咖啡\n订单金额 ¥39.00\n优惠 ¥8.00\n实付金额 ￥31.00\n余额 200.00元\n支付时间 2026-05-13 15:19:09\n商户单号123456789012345678")
         XCTAssertNil(draft.reviewReason)

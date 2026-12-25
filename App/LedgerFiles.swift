@@ -54,7 +54,9 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
         }
         let annual = item("年度账单", detail: "查看全年收支、盈余和分类汇总", symbol: "chart.bar.fill") { [weak self] in
             guard let self, let host = self.parent else { return }
-            let report = AnnualReportController(date: self.month, store: self.store)
+            let report = AnnualReportController(date: self.month, store: self.store) { [weak host] in
+                (host as? LedgerHome)?.reload()
+            }
             let navigation = UINavigationController(rootViewController: report)
             navigation.view.tintColor = .action
             self.close()

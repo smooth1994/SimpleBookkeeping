@@ -51,6 +51,10 @@ struct ReceiptParser {
         let lines = normalized(observations)
         let texts = lines.map(\.text)
         let fullText = texts.joined(separator: "\n")
+        if fullText.hasAny(["薪资查询", "工资查询", "薪资单", "工资单"]),
+           !fullText.hasAny(expenseWords + incomeWords) {
+            return salaryDraft(observations, text: fullText, now: now)
+        }
         let candidates = amounts(lines)
         let highest = candidates.map(\.priority).max() ?? 0
         let best = candidates.filter { $0.priority == highest }
@@ -95,6 +99,58 @@ struct ReceiptParser {
             reason = "请确认这笔是收入还是支出。"
         } else if (date == nil && needsDate) || entry.date > now.addingTimeInterval(300) {
             reason = "交易时间不确定，请核对日期。"
+        } else {
+            reason = nil
+        }
+        return ReceiptDraft(entry: entry, reviewReason: reason)
+    }
+
+    private static let salaryPeriod = try! NSRegularExpression(pattern: #"(20\d{2})年(\d{1,2})月(?!\d{1,2}日)"#)
+    private static let salaryPrice = try! NSRegularExpression(pattern:
+        #"^(?:实发工资|实发金额|实发薪资|实发)?[:：]?\+?[¥￥]?((?:\d{1,9}|\d{1,3}(?:,\d{3}){1,2})\.\d{2})元?$"#)
+
+    private static func salaryDraft(_ observations: [ReceiptLine], text: String, now: Date) -> ReceiptDraft {
+        var entry = LedgerEntry(direction: .income, category: .salary, date: now)
+        var periods: [(year: Int, month: Int, confidence: Float)] = []
+        var values: [(cents: Int64, confidence: Float)] = []
+        for line in observations {
+            // Vision joins the amount and month selector on one row. Remove the month
+            // before normalizing spacing so its year cannot become part of the amount.
+            let row = line.text.folding(options: .widthInsensitive, locale: Locale(identifier: "zh_CN"))
+                .filter { !$0.isWhitespace }
+            let range = NSRange(row.startIndex..., in: row)
+            for match in salaryPeriod.matches(in: row, range: range) {
+                if let year = Int(row.substring(match, 1)), let month = Int(row.substring(match, 2)) {
+                    periods.append((year, month, line.confidence))
+                }
+            }
+            let value = salaryPeriod.stringByReplacingMatches(in: row, range: range, withTemplate: "")
+                .trimmingCharacters(in: CharacterSet(charactersIn: "~～^⌃∨∧﹀︿▼▲•"))
+            if !line.brokenAmount,
+               let match = salaryPrice.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+               let cents = Money.cents(value.substring(match, 1)) {
+                values.append((cents, line.confidence))
+            }
+        }
+        if values.count == 1 { entry.cents = values[0].cents }
+        let calendar = Calendar.ledger
+        guard periods.count == 1, let period = periods.first, (1...12).contains(period.month),
+              let tenth = calendar.date(from: DateComponents(year: period.year, month: period.month, day: 10)),
+              let payday = calendar.date(byAdding: .month, value: 1, to: tenth) else {
+            return ReceiptDraft(entry: entry, reviewReason: "未能确定工资所属月份，请核对发薪日期。")
+        }
+        entry.date = payday
+        entry.note = "\(period.year)年\(period.month)月工资"
+        let reason: String?
+        if text.uppercased().hasAny(["$", "€", "£", "USD", "HKD", "JPY", "港币", "美元", "日元", "欧元"]) {
+            entry.cents = 0
+            reason = "图片中可能有外币。账本使用人民币，请换算后填写。"
+        } else if values.count != 1 || text.hasAny(["应发", "扣款", "个税", "社保", "公积金"]) {
+            reason = "请对照工资单核对实发金额。"
+        } else if min(period.confidence, values[0].confidence) < 0.5 {
+            reason = "工资金额或月份识别不清，请核对后保存。"
+        } else if payday > now || text.hasAny(["未发放", "待发放", "发放失败", "已撤销", "处理中"]) {
+            reason = "工资可能尚未发放，请核对发薪日期。"
         } else {
             reason = nil
         }

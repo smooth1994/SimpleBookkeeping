@@ -461,6 +461,12 @@ extension LedgerStoreTests {
         let income = try XCTUnwrap(report.sections.last)
         XCTAssertEqual(income.groups.map(\.category), [.transfer, .other])
         XCTAssertEqual(income.groups.map(\.cents), [99, 50])
+        let outgoing = try await store.search(LedgerQuery(year: leapDay, direction: .expense, category: .transfer))
+        let incoming = try await store.search(LedgerQuery(year: leapDay, direction: .income, category: .transfer))
+        XCTAssertEqual(outgoing.map(\.cents), [199, 101])
+        XCTAssertEqual(incoming.map(\.cents), [99])
+        let outside = try await store.search(LedgerQuery(year: leapDay, direction: .income, category: .salary))
+        XCTAssertTrue(outside.isEmpty)
         let next = try await store.annualReport(for: year.end)
         XCTAssertEqual(next.sections.map(\.direction), [.income])
         XCTAssertEqual(next.totals.balance, 500)
@@ -533,6 +539,33 @@ extension LedgerStoreTests {
         let daily = screen.tableView(table, cellForRowAt: IndexPath(row: 0, section: 0))
         XCTAssertTrue(daily.accessibilityLabel?.contains("62.5%") == true)
         XCTAssertTrue(daily.accessibilityLabel?.contains("12 笔") == true)
+
+        XCTAssertTrue(table.allowsSelection)
+        XCTAssertEqual(salary.accessibilityHint, "查看收入明细")
+        XCTAssertEqual(daily.accessibilityHint, "查看支出明细")
+        for (section, title, total) in [(1, "工资收入明细", "36,000.00"), (0, "生活支出明细", "15,000.00")] {
+            screen.tableView(table, didSelectRowAt: IndexPath(row: 0, section: section))
+            for _ in 0..<150 {
+                if nav.topViewController is AnnualCategoryDetailController && nav.transitionCoordinator == nil { break }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            let detail = try XCTUnwrap(nav.topViewController as? AnnualCategoryDetailController, title)
+            detail.loadViewIfNeeded()
+            for _ in 0..<150 {
+                if detail.tableView.numberOfSections == 12 && nav.transitionCoordinator == nil { break }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            XCTAssertEqual(detail.title, title)
+            XCTAssertEqual(detail.tableView.numberOfSections, 12)
+            let summary = try XCTUnwrap(detail.tableView.tableHeaderView as? UILabel)
+            XCTAssertTrue(summary.text?.contains(total) == true)
+            nav.popViewController(animated: true)
+            for _ in 0..<150 {
+                try await Task.sleep(nanoseconds: 20_000_000)
+                if nav.topViewController === screen && nav.transitionCoordinator == nil && screen.view.window != nil { break }
+            }
+            XCTAssertTrue(nav.topViewController === screen)
+        }
 
         let back = try XCTUnwrap(find(header, "上一年") as? UIButton)
         let forward = try XCTUnwrap(find(header, "下一年") as? UIButton)

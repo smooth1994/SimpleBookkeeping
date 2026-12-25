@@ -7,3 +7,6 @@ xcuserdata/
 *.xcresult
 *.ipa
 *.xcarchive
+
+# Local Pgyer credentials
+/upload_pgyer.md

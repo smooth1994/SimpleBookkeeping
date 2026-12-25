@@ -356,20 +356,19 @@ final class ReportGroupCell: UITableViewCell {
 
     func update(_ group: ExpenseReport.Group, rank: Int?, first: Bool, last: Bool) {
         configure(group.filter, count: group.entries.count, cents: group.cents, share: group.share,
-                  rank: rank, first: first, last: last, showsDetail: true)
+                  rank: rank, first: first, last: last, direction: .expense)
     }
 
-    func update(_ group: AnnualReport.Group, total: Int64, first: Bool, last: Bool) {
+    func update(_ group: AnnualReport.Group, direction: Direction, total: Int64, first: Bool, last: Bool) {
         let share = total > 0 ? Double(group.cents) / Double(total) : 0
         configure(.category(group.category), count: group.count, cents: group.cents, share: share,
-                  rank: nil, first: first, last: last, showsDetail: false)
+                  rank: nil, first: first, last: last, direction: direction)
     }
 
     private func configure(_ filter: ExpenseReport.Filter, count: Int, cents: Int64, share: Double,
-                           rank: Int?, first: Bool, last: Bool, showsDetail: Bool) {
-        chevron.isHidden = !showsDetail
-        accessibilityTraits = showsDetail ? .button : .staticText
-        accessibilityHint = showsDetail ? "查看支出明细" : nil
+                           rank: Int?, first: Bool, last: Bool, direction: Direction) {
+        accessibilityTraits = .button
+        accessibilityHint = "查看" + direction.rawValue + "明细"
         var corners: CACornerMask = []
         if first { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
         if last { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }

@@ -63,6 +63,7 @@
 
 /* Begin PBXFileReference section */
 		04AFCA0930DE02B90000FCE2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		04AFCA0B30DE06330000FCE2 /* upload_pgyer.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = upload_pgyer.md; sourceTree = "<group>"; };
 		04EC304430DBF20F00ED6DFC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		04EC304530DBF20F00ED6DFC /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
 		04EC304630DBF20F00ED6DFC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -202,6 +203,7 @@
 			isa = PBXGroup;
 			children = (
 				04AFCA0930DE02B90000FCE2 /* README.md */,
+				04AFCA0B30DE06330000FCE2 /* upload_pgyer.md */,
 				04EC304C30DBF20F00ED6DFC /* App */,
 				04EC305730DBF21100ED6DFC /* Share */,
 				04EC306030DBF21500ED6DFC /* Shared */,

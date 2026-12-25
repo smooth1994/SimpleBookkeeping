@@ -66,6 +66,7 @@ private struct LedgerRow: TableCodable {
 struct LedgerQuery: Equatable {
     var text = ""
     var month: Date?
+    var year: Date?
     var direction: Direction?
     var category: Category?
 }
@@ -125,6 +126,10 @@ actor LedgerStore {
         var conditions: [WCDBSwift.Expression] = []
         if let month = query.month {
             guard let range = Calendar.ledger.dateInterval(of: .month, for: month) else { throw LedgerError.storage }
+            conditions.append(Key.timestamp >= range.start && Key.timestamp < range.end)
+        }
+        if let year = query.year {
+            guard let range = Calendar.ledger.dateInterval(of: .year, for: year) else { throw LedgerError.storage }
             conditions.append(Key.timestamp >= range.start && Key.timestamp < range.end)
         }
         if let direction = query.direction { conditions.append(Key.direction == direction.rawValue) }
