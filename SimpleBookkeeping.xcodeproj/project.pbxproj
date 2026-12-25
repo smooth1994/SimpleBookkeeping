@@ -33,6 +33,9 @@
 		3E235A6A1E7E669B744AEEB1 /* Pods_LedgerDependencies_SimpleBookkeeping.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8483A69C9F5FEC85AF490CB5 /* Pods_LedgerDependencies_SimpleBookkeeping.framework */; };
 		5432E4B1D14E69BDD397CFCD /* Pods_SimpleBookkeepingTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E82AD5E17914E60A18AB9B9 /* Pods_SimpleBookkeepingTests.framework */; };
 		AAA210000000000000000002 /* AnnualReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA210000000000000000001 /* AnnualReport.swift */; };
+		B30000000000000000000002 /* Budget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* Budget.swift */; };
+		B30000000000000000000012 /* BudgetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000011 /* BudgetEditor.swift */; };
+		B30000000000000000000022 /* BudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000021 /* BudgetTests.swift */; };
 		B490306130DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		B490306730DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		B501306130DBF21500ED6DFC /* CategoryShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */; };
@@ -64,6 +67,7 @@
 /* Begin PBXFileReference section */
 		04AFCA0930DE02B90000FCE2 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		04AFCA0B30DE06330000FCE2 /* upload_pgyer.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = upload_pgyer.md; sourceTree = "<group>"; };
+		04AFCA0F30DE518B0000FCE2 /* upload_ipa_to_pgyer.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = upload_ipa_to_pgyer.sh; sourceTree = "<group>"; };
 		04EC304430DBF20F00ED6DFC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		04EC304530DBF20F00ED6DFC /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
 		04EC304630DBF20F00ED6DFC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -95,6 +99,9 @@
 		AA2000000000000000000004 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		AA2000000000000000000005 /* Ledger.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ledger.entitlements; sourceTree = "<group>"; };
 		AAA210000000000000000001 /* AnnualReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnualReport.swift; sourceTree = "<group>"; };
+		B30000000000000000000001 /* Budget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Budget.swift; sourceTree = "<group>"; };
+		B30000000000000000000011 /* BudgetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetEditor.swift; sourceTree = "<group>"; };
+		B30000000000000000000021 /* BudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetTests.swift; sourceTree = "<group>"; };
 		B490305A30DBF21500ED6DFC /* BatchReviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchReviewController.swift; sourceTree = "<group>"; };
 		B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryShortcuts.swift; sourceTree = "<group>"; };
 		B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualEntryTests.swift; sourceTree = "<group>"; };
@@ -149,6 +156,8 @@
 				04EC304730DBF20F00ED6DFC /* JianLedgerApp.swift */,
 				04EC304830DBF20F00ED6DFC /* Landscape.swift */,
 				AAA210000000000000000001 /* AnnualReport.swift */,
+				B30000000000000000000011 /* BudgetEditor.swift */,
+				B30000000000000000000001 /* Budget.swift */,
 				E901304930DBF20F00ED6DFC /* ExpenseReport.swift */,
 				04EC304930DBF20F00ED6DFC /* LedgerHome.swift */,
 				DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */,
@@ -190,6 +199,7 @@
 			isa = PBXGroup;
 			children = (
 				04EC306D30DBF21700ED6DFC /* LedgerStoreTests.swift */,
+				B30000000000000000000021 /* BudgetTests.swift */,
 				DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */,
 				B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */,
 				CB13306D30DBF21700ED6DFC /* LedgerCSVTests.swift */,
@@ -204,6 +214,7 @@
 			children = (
 				04AFCA0930DE02B90000FCE2 /* README.md */,
 				04AFCA0B30DE06330000FCE2 /* upload_pgyer.md */,
+				04AFCA0F30DE518B0000FCE2 /* upload_ipa_to_pgyer.sh */,
 				04EC304C30DBF20F00ED6DFC /* App */,
 				04EC305730DBF21100ED6DFC /* Share */,
 				04EC306030DBF21500ED6DFC /* Shared */,
@@ -519,6 +530,8 @@
 				04EC304E30DBF20F00ED6DFC /* JianLedgerApp.swift in Sources */,
 				04EC304F30DBF20F00ED6DFC /* Landscape.swift in Sources */,
 				AAA210000000000000000002 /* AnnualReport.swift in Sources */,
+				B30000000000000000000012 /* BudgetEditor.swift in Sources */,
+				B30000000000000000000002 /* Budget.swift in Sources */,
 				E901305030DBF20F00ED6DFC /* ExpenseReport.swift in Sources */,
 				04EC305030DBF20F00ED6DFC /* LedgerHome.swift in Sources */,
 				DA82305030DBF20F00ED6DFC /* LedgerSearch.swift in Sources */,
@@ -552,6 +565,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				04EC307030DBF21700ED6DFC /* LedgerStoreTests.swift in Sources */,
+				B30000000000000000000022 /* BudgetTests.swift in Sources */,
 				DA83307030DBF21700ED6DFC /* LedgerSearchTests.swift in Sources */,
 				B502307030DBF21700ED6DFC /* ManualEntryTests.swift in Sources */,
 				CB13307030DBF21700ED6DFC /* LedgerCSVTests.swift in Sources */,

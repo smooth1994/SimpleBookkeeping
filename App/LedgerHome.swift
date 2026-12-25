@@ -8,6 +8,8 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     private var loadTask: Task<Void, Never>?
     private let table = UITableView(frame: .zero, style: .grouped)
     private let summary = SummaryCard()
+    private let budget = BudgetShortcut()
+    private let headerHeight: CGFloat = 354
     private weak var expenseNavigation: UINavigationController?
     private weak var searchScreen: LedgerSearch?
     private let count = UILabel("0 笔", size: 15, color: .secondaryLabel)
@@ -100,9 +102,25 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
             self.changeMonth(date)
         }
         summary.update(date: month, totals: LedgerTotals([]))
+        header.addSubview(budget)
+        budget.snp.makeConstraints {
+            $0.top.equalTo(summary.snp.bottom).offset(12)
+            $0.horizontalEdges.equalTo(summary)
+            $0.height.equalTo(56)
+        }
+        budget.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            let screen = BudgetController(month: self.month) { [weak self] in
+                self?.notice.isHidden = true
+                self?.reload()
+            }
+            let navigation = UINavigationController(rootViewController: screen)
+            navigation.view.tintColor = .action
+            self.presentFullScreen(navigation)
+        }, for: .touchUpInside)
         let label = UILabel("账单明细", size: 21, weight: .bold)
         header.addSubview(label)
-        label.snp.makeConstraints { $0.top.equalTo(summary.snp.bottom).offset(23); $0.leading.equalTo(summary) }
+        label.snp.makeConstraints { $0.top.equalTo(budget.snp.bottom).offset(19); $0.leading.equalTo(summary) }
         let search = UIButton.symbol("magnifyingglass", label: "搜索账单", size: 19) { [weak self] in
             self?.showSearch()
         }
@@ -121,9 +139,10 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     }
 
     private func layoutHeader() {
-        let available = table.bounds.height - 290
+        let available = table.bounds.height - headerHeight
         empty.fit(availableHeight: available)
-        let size = CGSize(width: table.bounds.width, height: days.isEmpty ? (available < 250 ? 430 : 556) : 290)
+        let extra: CGFloat = days.isEmpty ? (available < 250 ? 140 : 266) : 0
+        let size = CGSize(width: table.bounds.width, height: headerHeight + extra)
         guard size.width > 0, header.frame.size != size else { return }
         header.frame.size = size
         table.tableHeaderView = header
@@ -166,13 +185,24 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
             guard let self else { return }
             defer { self.table.refreshControl?.endRefreshing() }
             do {
-                let items = try await LedgerStore.shared.entries(in: self.month)
+                let displayedMonth = self.month
+                let items = try await LedgerStore.shared.entries(in: displayedMonth)
+                // A damaged budget must not prevent access to bills or CSV export.
+                let budgetResult: Result<MonthlyBudget?, Error>
+                do { budgetResult = .success(try await LedgerStore.shared.budget(for: displayedMonth)) }
+                catch { budgetResult = .failure(error) }
                 guard !Task.isCancelled else { return }
                 self.days = LedgerDay.group(items)
                 self.empty.isHidden = !items.isEmpty
                 self.count.text = "\(items.count) 笔"
-                self.summary.update(date: self.month, totals: LedgerTotals(items))
-                let displayedMonth = self.month
+                let totals = LedgerTotals(items)
+                self.summary.update(date: displayedMonth, totals: totals)
+                switch budgetResult {
+                case .success(let plan):
+                    self.budget.update(plan: plan, spent: totals.expense, overLimitCount: plan?.overLimitCount(in: items) ?? 0)
+                case .failure:
+                    self.budget.showUnavailable()
+                }
                 self.summary.onExpense = { [weak self] in
                     self?.showExpenses(ExpenseReport(month: displayedMonth, entries: items))
                 }

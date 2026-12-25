@@ -77,6 +77,7 @@ actor LedgerStore {
     private typealias Key = LedgerRow.CodingKeys
     private let file: URL?
     private var database: Database?
+    private var hasBudgetTable = false
 
     init(file: URL? = nil) {
         self.file = file
@@ -282,5 +283,69 @@ actor LedgerStore {
 
     func delete(_ id: UUID) throws {
         try connect().delete(fromTable: Self.table, where: Key.id == id.uuidString)
+    }
+}
+
+/// Each plan is one atomic row. Its key is a local calendar month, not an instant.
+struct MonthlyBudget: Equatable {
+    let total: Int64
+    let limits: [Category: Int64]
+
+    init?(total: Int64, limits: [Category: Int64] = [:]) {
+        guard (1...99_999_999_999).contains(total),
+              limits.values.allSatisfy({ (1...total).contains($0) }),
+              limits.values.reduce(0, +) <= total else { return nil }
+        self.total = total
+        self.limits = limits
+    }
+}
+
+private struct BudgetRow: TableCodable {
+    let month: Int
+    let total: Int64
+    let limits: Data
+
+    enum CodingKeys: String, CodingTableKey {
+        typealias Root = BudgetRow
+        case month, total, limits
+        static let objectRelationalMapping = TableBinding(CodingKeys.self) {
+            BindColumnConstraint(.month, isPrimary: true)
+        }
+    }
+
+    static func key(_ date: Date) -> Int {
+        let calendar = Calendar.ledger
+        return calendar.component(.year, from: date) * 100 + calendar.component(.month, from: date)
+    }
+}
+
+extension LedgerStore {
+    private static let budgets = "monthly_budgets"
+
+    private func budgetDatabase() throws -> Database {
+        let db = try connect()
+        if !hasBudgetTable {
+            try db.create(table: Self.budgets, of: BudgetRow.self)
+            hasBudgetTable = true
+        }
+        return db
+    }
+
+    func budget(for date: Date) throws -> MonthlyBudget? {
+        guard let row: BudgetRow = try budgetDatabase().getObject(fromTable: Self.budgets,
+            where: BudgetRow.CodingKeys.month == BudgetRow.key(date)) else { return nil }
+        let limits = try JSONDecoder().decode([Category: Int64].self, from: row.limits)
+        guard let plan = MonthlyBudget(total: row.total, limits: limits) else { throw LedgerError.storage }
+        return plan
+    }
+
+    func setBudget(_ plan: MonthlyBudget?, for date: Date) throws {
+        let key = BudgetRow.key(date)
+        if let plan {
+            let row = BudgetRow(month: key, total: plan.total, limits: try JSONEncoder().encode(plan.limits))
+            try budgetDatabase().insertOrReplace(row, intoTable: Self.budgets)
+        } else {
+            try budgetDatabase().delete(fromTable: Self.budgets, where: BudgetRow.CodingKeys.month == key)
+        }
     }
 }

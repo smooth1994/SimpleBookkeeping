@@ -62,7 +62,7 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
             self.close()
             host.presentFullScreen(navigation)
         }
-        let export = item("导出数据", detail: "保存全部月份的 CSV 文件", symbol: "square.and.arrow.up") { [weak self] in
+        let export = item("导出数据", detail: "全部账单 CSV，不含预算", symbol: "square.and.arrow.up") { [weak self] in
             self?.exportCSV()
         }
         let open = item("导入数据", detail: "微信账单（Excel）或 CSV 文件", symbol: "square.and.arrow.down") { [weak self] in

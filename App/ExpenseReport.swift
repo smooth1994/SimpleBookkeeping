@@ -66,10 +66,13 @@ struct ExpenseReport {
 final class ExpenseReportController: UITableViewController {
     private var report: ExpenseReport
     private let filter: ExpenseReport.Filter?
+    private let store: LedgerStore
     private let onChange: () -> Void
     private var days: [LedgerDay] = []
 
-    init(report: ExpenseReport, filter: ExpenseReport.Filter? = nil, onChange: @escaping () -> Void) {
+    init(report: ExpenseReport, filter: ExpenseReport.Filter? = nil, store: LedgerStore = .shared,
+         onChange: @escaping () -> Void) {
+        self.store = store
         self.report = report
         self.filter = filter
         self.onChange = onChange
@@ -173,13 +176,13 @@ final class ExpenseReportController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
         guard filter != nil else { return nil }
-        return repeatActions(for: days[path.section].entries[path.row]) { [weak self] _ in self?.onChange() }
+        return repeatActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in self?.onChange() }
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         if filter == nil {
-            let detail = ExpenseReportController(report: report, filter: group(at: path).filter, onChange: onChange)
+            let detail = ExpenseReportController(report: report, filter: group(at: path).filter, store: store, onChange: onChange)
             navigationController?.pushViewController(detail, animated: true)
             return
         }
@@ -187,7 +190,7 @@ final class ExpenseReportController: UITableViewController {
             self?.dismiss(animated: true)
             self?.onChange()
         }
-        let editor = EntryEditor(entry: days[path.section].entries[path.row], editing: true,
+        let editor = EntryEditor(entry: days[path.section].entries[path.row], editing: true, store: store,
                                  onCancel: { [weak self] in self?.dismiss(animated: true) },
                                  onSaved: { _ in changed() }, onDeleted: changed)
         presentFullScreen(UINavigationController(rootViewController: editor))
