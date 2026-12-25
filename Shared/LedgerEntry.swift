@@ -177,6 +177,12 @@ struct LedgerEntry: Identifiable, Codable, Equatable {
 struct LedgerTotals {
     private(set) var expense: Int64 = 0
     private(set) var income: Int64 = 0
+    var balance: Int64 { income - expense }
+
+    init(expense: Int64, income: Int64) {
+        self.expense = expense
+        self.income = income
+    }
 
     init(_ entries: [LedgerEntry]) {
         for entry in entries {
@@ -185,6 +191,33 @@ struct LedgerTotals {
             case .income: income += entry.cents
             }
         }
+    }
+}
+
+struct AnnualReport {
+    struct Group {
+        let category: Category
+        let cents: Int64
+        let count: Int
+    }
+
+    struct Section {
+        let direction: Direction
+        let groups: [Group]
+        var total: Int64 { groups.reduce(0) { $0 + $1.cents } }
+        var count: Int { groups.reduce(0) { $0 + $1.count } }
+    }
+
+    let sections: [Section]
+    let totals: LedgerTotals
+
+    init(groups: [Direction: [Group]]) {
+        sections = Direction.allCases.compactMap { direction in
+            guard let rows = groups[direction], !rows.isEmpty else { return nil }
+            return Section(direction: direction, groups: rows)
+        }
+        totals = LedgerTotals(expense: sections.first { $0.direction == .expense }?.total ?? 0,
+                              income: sections.first { $0.direction == .income }?.total ?? 0)
     }
 }
 

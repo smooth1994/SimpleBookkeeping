@@ -180,7 +180,7 @@ extension ManualEntryTests {
         let home = try XCTUnwrap(window.rootViewController as? LedgerHome)
         defer { home.dismiss(animated: false) }
         let today: UIButton = try control(home.view, "returnToCurrentMonth")
-        let card = try XCTUnwrap(today.superview as? MonthCard)
+        let card = try XCTUnwrap(today.superview as? SummaryCard)
         card.onShift?(-1)
         try await waitUntil { !today.isHidden }
         window.layoutIfNeeded()

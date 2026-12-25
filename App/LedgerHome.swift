@@ -7,7 +7,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     private var days: [LedgerDay] = []
     private var loadTask: Task<Void, Never>?
     private let table = UITableView(frame: .zero, style: .grouped)
-    private let summary = MonthCard()
+    private let summary = SummaryCard()
     private weak var expenseNavigation: UINavigationController?
     private weak var searchScreen: LedgerSearch?
     private let count = UILabel("0 笔", size: 15, color: .secondaryLabel)
@@ -99,7 +99,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
             guard let self, let date = Calendar.ledger.date(byAdding: .month, value: direction, to: self.month) else { return }
             self.changeMonth(date)
         }
-        summary.update(date: month, entries: [])
+        summary.update(date: month, totals: LedgerTotals([]))
         let label = UILabel("账单明细", size: 21, weight: .bold)
         header.addSubview(label)
         label.snp.makeConstraints { $0.top.equalTo(summary.snp.bottom).offset(23); $0.leading.equalTo(summary) }
@@ -171,7 +171,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
                 self.days = LedgerDay.group(items)
                 self.empty.isHidden = !items.isEmpty
                 self.count.text = "\(items.count) 笔"
-                self.summary.update(date: self.month, entries: items)
+                self.summary.update(date: self.month, totals: LedgerTotals(items))
                 let displayedMonth = self.month
                 self.summary.onExpense = { [weak self] in
                     self?.showExpenses(ExpenseReport(month: displayedMonth, entries: items))
@@ -198,7 +198,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     }
 
     private func showFiles() {
-        let menu = LedgerFiles { [weak self] date, message in
+        let menu = LedgerFiles(month: month) { [weak self] date, message in
             if let date { self?.changeMonth(date) }
             self?.showNotice(message, entry: nil)
         }
@@ -228,7 +228,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     }
 
     private func chooseMonth() {
-        let screen = MonthChooser(selected: month) { [weak self] date in self?.changeMonth(date) }
+        let screen = PeriodChooser(selected: month) { [weak self] date in self?.changeMonth(date) }
         let navigation = UINavigationController(rootViewController: screen)
         presentFullScreen(navigation)
     }

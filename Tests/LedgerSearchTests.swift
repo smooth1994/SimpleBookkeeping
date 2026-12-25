@@ -229,7 +229,7 @@ extension LedgerSearchTests {
         let month = try XCTUnwrap(find(search.view, "monthFilter") as? UIButton)
         month.sendAction(try XCTUnwrap(month.menu?.children.last as? UIAction))
         let chooser = try await presented(by: searchNav)
-        XCTAssertTrue((chooser as? UINavigationController)?.topViewController is MonthChooser)
+        XCTAssertTrue((chooser as? UINavigationController)?.topViewController is PeriodChooser)
         await close(chooser)
         await close(searchNav)
 

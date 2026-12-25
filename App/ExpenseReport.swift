@@ -20,10 +20,7 @@ struct ExpenseReport {
         let cents: Int64
         let share: Double
 
-        var percentage: String {
-            if share > 0 && share < 0.001 { return "<0.1%" }
-            return share.formatted(.percent.precision(.fractionLength(0...1)).locale(Locale(identifier: "zh_CN")))
-        }
+        var percentage: String { reportPercentage(share) }
     }
 
     let month: Date
@@ -92,7 +89,7 @@ final class ExpenseReportController: UITableViewController {
         tableView.sectionHeaderTopPadding = 0
         tableView.sectionFooterHeight = 0.01
         tableView.register(LedgerCell.self, forCellReuseIdentifier: "entry")
-        tableView.register(ExpenseGroupCell.self, forCellReuseIdentifier: "group")
+        tableView.register(ReportGroupCell.self, forCellReuseIdentifier: "group")
         update(report)
     }
 
@@ -169,7 +166,7 @@ final class ExpenseReportController: UITableViewController {
             cell.update(days[path.section].entries[path.row], first: path.row == 0, last: last)
             return cell
         }
-        let cell = tableView.dequeueReusableCell(withIdentifier: "group", for: path) as! ExpenseGroupCell
+        let cell = tableView.dequeueReusableCell(withIdentifier: "group", for: path) as! ReportGroupCell
         cell.update(group(at: path), rank: path.section == 0 ? nil : path.row + 1, first: path.row == 0, last: last)
         return cell
     }
@@ -299,7 +296,14 @@ private final class ExpenseRing: UIView {
     }
 }
 
-private final class ExpenseGroupCell: UITableViewCell {
+private func reportPercentage(_ share: Double) -> String {
+    if share > 0 && share < 0.001 { return "<0.1%" }
+    return share.formatted(.percent.precision(.fractionLength(0...1)).locale(Locale(identifier: "zh_CN")))
+}
+
+final class ReportGroupCell: UITableViewCell {
+    private let chevron = UIImageView(image: UIImage(systemName: "chevron.right",
+        withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
     private let card = UIView()
     private let icon = UIImageView()
     private let position = UILabel("", size: 16, weight: .bold)
@@ -329,10 +333,10 @@ private final class ExpenseGroupCell: UITableViewCell {
         icon.layer.cornerRadius = 19
         icon.clipsToBounds = true
         icon.snp.makeConstraints { $0.edges.equalToSuperview() }
-        let chevron = UIImageView(image: UIImage(systemName: "chevron.right",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
         chevron.tintColor = .tertiaryLabel
         chevron.setContentHuggingPriority(.required, for: .horizontal)
+        info.adjustsFontSizeToFitWidth = true
+        info.minimumScaleFactor = 0.7
         amount.fitAmount(17)
         amount.textAlignment = .right
         amount.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal)
@@ -347,33 +351,46 @@ private final class ExpenseGroupCell: UITableViewCell {
         card.addSubview(row)
         row.snp.makeConstraints { $0.horizontalEdges.equalToSuperview().inset(15); $0.centerY.equalToSuperview() }
         isAccessibilityElement = true
-        accessibilityTraits = .button
     }
     required init?(coder: NSCoder) { fatalError("Use init(style:reuseIdentifier:)") }
 
     func update(_ group: ExpenseReport.Group, rank: Int?, first: Bool, last: Bool) {
+        configure(group.filter, count: group.entries.count, cents: group.cents, share: group.share,
+                  rank: rank, first: first, last: last, showsDetail: true)
+    }
+
+    func update(_ group: AnnualReport.Group, total: Int64, first: Bool, last: Bool) {
+        let share = total > 0 ? Double(group.cents) / Double(total) : 0
+        configure(.category(group.category), count: group.count, cents: group.cents, share: share,
+                  rank: nil, first: first, last: last, showsDetail: false)
+    }
+
+    private func configure(_ filter: ExpenseReport.Filter, count: Int, cents: Int64, share: Double,
+                           rank: Int?, first: Bool, last: Bool, showsDetail: Bool) {
+        chevron.isHidden = !showsDetail
+        accessibilityTraits = showsDetail ? .button : .staticText
+        accessibilityHint = showsDetail ? "查看支出明细" : nil
         var corners: CACornerMask = []
         if first { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
         if last { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
         card.layer.maskedCorners = corners
-        name.text = group.filter.title
-        info.text = "\(group.entries.count) 笔  ·  " + group.percentage
-        amount.text = "¥" + Money.string(group.cents)
+        name.text = filter.title
+        info.text = "\(count) 笔  ·  " + reportPercentage(share)
+        amount.text = "¥" + Money.string(cents)
         icon.isHidden = rank != nil
         bar.isHidden = rank != nil
         position.isHidden = rank == nil
-        if case .category(let category) = group.filter {
+        if case .category(let category) = filter {
             icon.image = UIImage(systemName: category.symbol)
             icon.tintColor = category.color
             icon.backgroundColor = category.color.withAlphaComponent(0.13)
             bar.progressTintColor = category.color
-            bar.progress = Float(group.share)
+            bar.progress = Float(share)
         } else if let rank {
             position.text = String(rank)
             position.textColor = rank <= 3 ? .action : .secondaryLabel
             position.backgroundColor = position.textColor.withAlphaComponent(0.09)
         }
         accessibilityLabel = [name.text, info.text, amount.text].compactMap { $0 }.joined(separator: "，")
-        accessibilityHint = "查看支出明细"
     }
 }

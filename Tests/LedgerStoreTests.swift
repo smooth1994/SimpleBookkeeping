@@ -433,3 +433,132 @@ extension LedgerStoreTests {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 }
+
+extension LedgerStoreTests {
+    func testAnnualReportUsesLocalYearAndSeparatesDirections() async throws {
+        let store = LedgerStore(file: file)
+        let calendar = Calendar.ledger
+        let leapDay = try XCTUnwrap(calendar.date(from: DateComponents(year: 2024, month: 2, day: 29)))
+        let year = try XCTUnwrap(calendar.dateInterval(of: .year, for: leapDay))
+        _ = try await store.saveBatch([
+            LedgerEntry(cents: 900, category: .dining, date: year.start.addingTimeInterval(-1)),
+            LedgerEntry(cents: 101, category: .transfer, date: year.start),
+            LedgerEntry(cents: 100, category: .dining, date: leapDay),
+            LedgerEntry(cents: 199, category: .transfer, date: year.end.addingTimeInterval(-1)),
+            LedgerEntry(direction: .income, cents: 99, category: .transfer, date: leapDay),
+            LedgerEntry(direction: .income, cents: 50, category: .other, date: year.start),
+            LedgerEntry(direction: .income, cents: 500, category: .salary, date: year.end)
+        ])
+        let report = try await store.annualReport(for: leapDay)
+        XCTAssertEqual(report.totals.expense, 400)
+        XCTAssertEqual(report.totals.income, 149)
+        XCTAssertEqual(report.totals.balance, -251)
+        XCTAssertEqual(report.sections.map(\.direction), [.expense, .income])
+        let expenses = try XCTUnwrap(report.sections.first)
+        XCTAssertEqual(expenses.groups.map(\.category), [.transfer, .dining])
+        XCTAssertEqual(expenses.groups.map(\.cents), [300, 100])
+        XCTAssertEqual(expenses.groups.map(\.count), [2, 1])
+        let income = try XCTUnwrap(report.sections.last)
+        XCTAssertEqual(income.groups.map(\.category), [.transfer, .other])
+        XCTAssertEqual(income.groups.map(\.cents), [99, 50])
+        let next = try await store.annualReport(for: year.end)
+        XCTAssertEqual(next.sections.map(\.direction), [.income])
+        XCTAssertEqual(next.totals.balance, 500)
+        let later = try XCTUnwrap(calendar.date(byAdding: .year, value: 1, to: year.end))
+        let empty = try await store.annualReport(for: later)
+        XCTAssertTrue(empty.sections.isEmpty)
+        XCTAssertEqual(empty.totals.balance, 0)
+    }
+
+    @MainActor
+    func testAnnualReportFromSidebarAndYearNavigation() async throws {
+        let store = LedgerStore(file: file)
+        let date = try XCTUnwrap(Calendar.ledger.date(from: DateComponents(year: 2025, month: 6, day: 1)))
+        let previous = try XCTUnwrap(Calendar.ledger.date(byAdding: .year, value: -1, to: date))
+        var entries = [LedgerEntry(cents: 1, category: .other, date: previous)]
+        for month in 1...12 {
+            let day = try XCTUnwrap(Calendar.ledger.date(from: DateComponents(year: 2025, month: month, day: 5)))
+            entries.append(LedgerEntry(cents: 125_000, category: .daily, date: day))
+            entries.append(LedgerEntry(cents: 40_000, category: .dining, date: day))
+            entries.append(LedgerEntry(cents: 35_000, category: .transit, date: day))
+            entries.append(LedgerEntry(direction: .income, cents: 300_000, category: .salary, date: day))
+        }
+        entries.append(LedgerEntry(direction: .income, cents: 400_000, category: .transfer, date: date))
+        _ = try await store.saveBatch(entries)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIViewController()
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        func find(_ view: UIView, _ name: String) -> UIView? {
+            if view.accessibilityIdentifier == name || view.accessibilityLabel == name { return view }
+            for child in view.subviews {
+                if let match = find(child, name) { return match }
+            }
+            return nil
+        }
+        let menu = LedgerFiles(month: date, store: store) { _, _ in XCTFail("查看年度账单不应触发导入或导出") }
+        menu.open(in: host)
+        let annual = try XCTUnwrap(find(menu.view, "年度账单") as? UIControl)
+        let export = try XCTUnwrap(find(menu.view, "导出数据"))
+        XCTAssertTrue(annual.superview === export.superview)
+        XCTAssertLessThan(annual.frame.maxY, export.frame.minY)
+        // Let the host finish appearing and the drawer slide into place.
+        try await Task.sleep(nanoseconds: 300_000_000)
+        annual.sendActions(for: .touchUpInside)
+        let nav = try XCTUnwrap(host.presentedViewController as? UINavigationController)
+        let screen = try XCTUnwrap(nav.topViewController as? AnnualReportController)
+        let table = try XCTUnwrap(screen.tableView)
+        let header = try XCTUnwrap(table.tableHeaderView)
+        let balance = try XCTUnwrap(find(header, "annualBalance") as? UILabel)
+        func waitForBalance(_ value: String) async throws {
+            for _ in 0..<150 {
+                if balance.text == value && nav.transitionCoordinator == nil { break }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            XCTAssertEqual(balance.text, value)
+            window.layoutIfNeeded()
+        }
+        try await waitForBalance("¥16,000.00")
+        XCTAssertEqual((find(header, "annualExpense") as? UILabel)?.text, "24,000.00")
+        XCTAssertEqual((find(header, "annualIncome") as? UILabel)?.text, "¥40,000.00")
+        XCTAssertEqual(table.numberOfSections, 2)
+        guard table.numberOfSections == 2 else { return }
+        XCTAssertEqual(table.numberOfRows(inSection: 0), 3)
+        XCTAssertEqual(table.numberOfRows(inSection: 1), 2)
+        let salary = screen.tableView(table, cellForRowAt: IndexPath(row: 0, section: 1))
+        XCTAssertTrue(salary.accessibilityLabel?.contains("90%") == true)
+        let daily = screen.tableView(table, cellForRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertTrue(daily.accessibilityLabel?.contains("62.5%") == true)
+        XCTAssertTrue(daily.accessibilityLabel?.contains("12 笔") == true)
+
+        let back = try XCTUnwrap(find(header, "上一年") as? UIButton)
+        let forward = try XCTUnwrap(find(header, "下一年") as? UIButton)
+        back.sendActions(for: .touchUpInside)
+        try await waitForBalance("−¥0.01")
+        XCTAssertEqual(table.numberOfSections, 1)
+        forward.sendActions(for: .touchUpInside)
+        forward.sendActions(for: .touchUpInside)
+        try await waitForBalance("¥0.00")
+        XCTAssertEqual(table.numberOfSections, 0)
+        XCTAssertNotNil(table.tableFooterView)
+
+        let selector = try XCTUnwrap(find(header, "selectedYear") as? UIButton)
+        selector.sendActions(for: .touchUpInside)
+        let pickerNav = try XCTUnwrap(screen.presentedViewController as? UINavigationController)
+        let chooser = try XCTUnwrap(pickerNav.topViewController as? PeriodChooser)
+        let picker = try XCTUnwrap(chooser.view.subviews.compactMap { $0 as? UIStackView }.first?
+            .arrangedSubviews.compactMap { $0 as? UIPickerView }.first)
+        XCTAssertEqual(picker.numberOfComponents, 1)
+        let selected = picker.selectedRow(inComponent: 0)
+        XCTAssertEqual(chooser.pickerView(picker, titleForRow: selected, forComponent: 0), "2026 年")
+        picker.selectRow(selected - 1, inComponent: 0, animated: false)
+        for _ in 0..<100 where pickerNav.transitionCoordinator != nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        let confirm = try XCTUnwrap(chooser.navigationItem.rightBarButtonItem)
+        UIApplication.shared.sendAction(try XCTUnwrap(confirm.action), to: confirm.target, from: confirm, for: nil)
+        try await waitForBalance("¥16,000.00")
+        XCTAssertNil(table.tableFooterView)
+    }
+}

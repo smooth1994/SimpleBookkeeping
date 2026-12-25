@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 /// A child overlay keeps the current month visible while the drawer is open.
 final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
+    private let month: Date
     private let store: LedgerStore
     private let completed: (Date?, String) -> Void
     private let shade = UIButton(type: .custom)
@@ -11,7 +12,8 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
     private let spinner = UIActivityIndicatorView(style: .medium)
     private var exportedFile: URL?
 
-    init(store: LedgerStore = .shared, completed: @escaping (Date?, String) -> Void) {
+    init(month: Date = Date(), store: LedgerStore = .shared, completed: @escaping (Date?, String) -> Void) {
+        self.month = month
         self.store = store
         self.completed = completed
         super.init(nibName: nil, bundle: nil)
@@ -50,13 +52,21 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
             $0.leading.equalToSuperview().inset(22)
             $0.trailing.equalToSuperview().inset(12)
         }
+        let annual = item("年度账单", detail: "查看全年收支、盈余和分类汇总", symbol: "chart.bar.fill") { [weak self] in
+            guard let self, let host = self.parent else { return }
+            let report = AnnualReportController(date: self.month, store: self.store)
+            let navigation = UINavigationController(rootViewController: report)
+            navigation.view.tintColor = .action
+            self.close()
+            host.presentFullScreen(navigation)
+        }
         let export = item("导出数据", detail: "保存全部月份的 CSV 文件", symbol: "square.and.arrow.up") { [weak self] in
             self?.exportCSV()
         }
         let open = item("导入数据", detail: "微信账单（Excel）或 CSV 文件", symbol: "square.and.arrow.down") { [weak self] in
             self?.openStatement()
         }
-        let body = UIStackView([export, open], spacing: 12)
+        let body = UIStackView([annual, export, open], spacing: 12)
         panel.addSubview(body)
         body.snp.makeConstraints {
             $0.horizontalEdges.equalToSuperview().inset(18)

@@ -1,19 +1,27 @@
 import SnapKit
 import UIKit
 
-final class MonthCard: UIView {
+enum LedgerPeriod {
+    case month, year
+}
+
+final class SummaryCard: UIView {
+    static let height: CGFloat = 221
+    private let period: LedgerPeriod
     var onExpense: (() -> Void)?
     private let expenseButton = UIButton(type: .custom)
     var onChoose: (() -> Void)?
     var onShift: ((Int) -> Void)?
-    private let month = UIButton(type: .system)
+    private let selector = UIButton(type: .system)
     private let today = UIButton(type: .system)
     var onToday: (() -> Void)?
     private let expense = UILabel("0.00", size: 43, color: .white)
     private let income = UILabel("¥0.00", size: 18, color: .white)
     private let balance = UILabel("¥0.00", size: 18, color: .white)
 
-    init() {
+    init(period: LedgerPeriod = .month) {
+        self.period = period
+        let annual = period == .year
         super.init(frame: .zero)
         let landscape = Landscape()
         landscape.contentMode = .redraw
@@ -22,7 +30,7 @@ final class MonthCard: UIView {
         landscape.clipsToBounds = true
         addSubview(landscape)
         landscape.snp.makeConstraints { $0.edges.equalToSuperview() }
-        snp.makeConstraints { $0.height.equalTo(221) }
+        snp.makeConstraints { $0.height.equalTo(Self.height) }
         layer.shadowColor = UIColor.pine.cgColor
         layer.shadowOffset = CGSize(width: 0, height: 5)
         layer.shadowRadius = 9
@@ -38,72 +46,78 @@ final class MonthCard: UIView {
             var text = input; text.font = .systemFont(ofSize: 15, weight: .semibold); return text
         }
         config.contentInsets = .init(top: 6, leading: 10, bottom: 6, trailing: 10)
-        month.configuration = config
-        month.accessibilityIdentifier = "selectedMonth"
-        month.titleLabel?.adjustsFontSizeToFitWidth = true
-        month.titleLabel?.minimumScaleFactor = 0.8
-        month.addAction(UIAction { [weak self] _ in self?.onChoose?() }, for: .touchUpInside)
-        addSubview(month)
-        month.snp.makeConstraints { $0.top.equalToSuperview().inset(17); $0.leading.equalToSuperview().inset(22); $0.height.equalTo(33) }
-        let next = UIButton.symbol("chevron.right", label: "下个月", size: 14, color: .white) { [weak self] in self?.onShift?(1) }
-        let previous = UIButton.symbol("chevron.left", label: "上个月", size: 14, color: .white) { [weak self] in self?.onShift?(-1) }
+        selector.configuration = config
+        selector.accessibilityIdentifier = annual ? "selectedYear" : "selectedMonth"
+        selector.titleLabel?.adjustsFontSizeToFitWidth = true
+        selector.titleLabel?.minimumScaleFactor = 0.8
+        selector.addAction(UIAction { [weak self] _ in self?.onChoose?() }, for: .touchUpInside)
+        addSubview(selector)
+        selector.snp.makeConstraints { $0.top.equalToSuperview().inset(17); $0.leading.equalToSuperview().inset(22); $0.height.equalTo(33) }
+        let next = UIButton.symbol("chevron.right", label: annual ? "下一年" : "下个月", size: 14, color: .white) { [weak self] in self?.onShift?(1) }
+        let previous = UIButton.symbol("chevron.left", label: annual ? "上一年" : "上个月", size: 14, color: .white) { [weak self] in self?.onShift?(-1) }
         addSubview(next); addSubview(previous)
-        next.snp.makeConstraints { $0.trailing.equalToSuperview().inset(14); $0.centerY.equalTo(month) }
-        previous.snp.makeConstraints { $0.trailing.equalTo(next.snp.leading); $0.centerY.equalTo(month) }
-        today.setTitle("本月", for: .normal)
+        next.snp.makeConstraints { $0.trailing.equalToSuperview().inset(14); $0.centerY.equalTo(selector) }
+        previous.snp.makeConstraints { $0.trailing.equalTo(next.snp.leading); $0.centerY.equalTo(selector) }
+        today.setTitle(annual ? "今年" : "本月", for: .normal)
         today.setTitleColor(.white, for: .normal)
         today.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
-        today.accessibilityLabel = "回到本月"
-        today.accessibilityIdentifier = "returnToCurrentMonth"
+        today.accessibilityLabel = annual ? "回到今年" : "回到本月"
+        today.accessibilityIdentifier = annual ? "returnToCurrentYear" : "returnToCurrentMonth"
         today.addAction(UIAction { [weak self] _ in self?.onToday?() }, for: .touchUpInside)
         addSubview(today)
         today.snp.makeConstraints {
             $0.size.equalTo(44)
-            $0.centerY.equalTo(month)
+            $0.centerY.equalTo(selector)
             $0.trailing.equalTo(previous.snp.leading)
-            $0.leading.greaterThanOrEqualTo(month.snp.trailing)
+            $0.leading.greaterThanOrEqualTo(selector.snp.trailing)
         }
         for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
             swipe.direction = direction
             addGestureRecognizer(swipe)
         }
-        let label = UILabel("月支出（元）", size: 15, color: .white.withAlphaComponent(0.85))
+        let label = UILabel(annual ? "总支出（元）" : "月支出（元）", size: 15, color: .white.withAlphaComponent(0.85))
         addSubview(label)
-        label.snp.makeConstraints { $0.top.equalToSuperview().inset(68); $0.leading.equalTo(month) }
+        label.snp.makeConstraints { $0.top.equalToSuperview().inset(68); $0.leading.equalTo(selector) }
         expense.fitAmount(43, weight: .bold)
         addSubview(expense)
         expense.snp.makeConstraints {
-            $0.top.equalTo(label.snp.bottom).offset(1); $0.leading.equalTo(month); $0.trailing.equalToSuperview().inset(47)
+            $0.top.equalTo(label.snp.bottom).offset(1); $0.leading.equalTo(selector); $0.trailing.equalToSuperview().inset(47)
         }
-        let arrow = UIImageView(image: UIImage(systemName: "chevron.right",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
-        arrow.tintColor = .white.withAlphaComponent(0.9)
-        addSubview(arrow)
-        arrow.snp.makeConstraints { $0.leading.equalTo(label.snp.trailing).offset(2); $0.centerY.equalTo(label) }
-        addSubview(expenseButton)
-        expenseButton.snp.makeConstraints {
-            $0.top.equalTo(label).offset(-6)
-            $0.bottom.equalTo(expense).offset(4)
-            $0.horizontalEdges.equalToSuperview().inset(12)
+        if annual {
+            expense.accessibilityIdentifier = "annualExpense"
+            income.accessibilityIdentifier = "annualIncome"
+            balance.accessibilityIdentifier = "annualBalance"
+        } else {
+            let arrow = UIImageView(image: UIImage(systemName: "chevron.right",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)))
+            arrow.tintColor = .white.withAlphaComponent(0.9)
+            addSubview(arrow)
+            arrow.snp.makeConstraints { $0.leading.equalTo(label.snp.trailing).offset(2); $0.centerY.equalTo(label) }
+            addSubview(expenseButton)
+            expenseButton.snp.makeConstraints {
+                $0.top.equalTo(label).offset(-6)
+                $0.bottom.equalTo(expense).offset(4)
+                $0.horizontalEdges.equalToSuperview().inset(12)
+            }
+            label.isAccessibilityElement = false
+            expense.isAccessibilityElement = false
+            expenseButton.accessibilityLabel = "月支出"
+            expenseButton.accessibilityHint = "查看支出分类和明细"
+            expenseButton.accessibilityIdentifier = "monthlyExpense"
+            expenseButton.addAction(UIAction { [weak self] _ in self?.onExpense?() }, for: .touchUpInside)
         }
-        label.isAccessibilityElement = false
-        expense.isAccessibilityElement = false
-        expenseButton.accessibilityLabel = "月支出"
-        expenseButton.accessibilityHint = "查看支出分类和明细"
-        expenseButton.accessibilityIdentifier = "monthlyExpense"
-        expenseButton.addAction(UIAction { [weak self] _ in self?.onExpense?() }, for: .touchUpInside)
         let divider = UIView()
         divider.backgroundColor = .white.withAlphaComponent(0.24)
         addSubview(divider)
         divider.snp.makeConstraints { $0.centerX.equalToSuperview().offset(-7); $0.bottom.equalToSuperview().inset(26); $0.width.equalTo(1); $0.height.equalTo(31) }
-        for (title, amount) in [("收入", income), ("结余", balance)] {
+        for (title, amount) in [(annual ? "总收入" : "收入", income), (annual ? "盈余" : "结余", balance)] {
             amount.fitAmount(18)
             let stack = UIStackView([UILabel(title, size: 13, color: .white.withAlphaComponent(0.84)), amount], spacing: 4)
             addSubview(stack)
             stack.snp.makeConstraints {
                 $0.bottom.equalToSuperview().inset(22)
-                if amount === income { $0.leading.equalTo(month); $0.trailing.equalTo(divider.snp.leading).offset(-8) }
+                if amount === income { $0.leading.equalTo(selector); $0.trailing.equalTo(divider.snp.leading).offset(-8) }
                 else { $0.leading.equalTo(divider.snp.trailing).offset(21); $0.trailing.equalToSuperview().inset(14) }
             }
         }
@@ -114,12 +128,18 @@ final class MonthCard: UIView {
         onShift?(gesture.direction == .left ? 1 : -1)
     }
 
-    func update(date: Date, entries: [LedgerEntry]) {
+    func update(date: Date, totals: LedgerTotals?) {
         let calendar = Calendar.ledger
-        today.isHidden = calendar.isDate(date, equalTo: Date(), toGranularity: .month)
-        month.setTitle("\(calendar.component(.year, from: date)) 年 \(calendar.component(.month, from: date)) 月", for: .normal)
-        let totals = LedgerTotals(entries)
-        let balanceCents = totals.income - totals.expense
+        let year = "\(calendar.component(.year, from: date)) 年"
+        today.isHidden = calendar.isDate(date, equalTo: Date(), toGranularity: period == .year ? .year : .month)
+        selector.setTitle(period == .year ? year : "\(year) \(calendar.component(.month, from: date)) 月", for: .normal)
+        guard let totals else {
+            expense.text = "—"
+            income.text = "—"
+            balance.text = "—"
+            return
+        }
+        let balanceCents = totals.balance
         expense.text = Money.string(totals.expense)
         expenseButton.accessibilityValue = Money.string(totals.expense) + "元"
         income.text = "¥" + Money.string(totals.income)

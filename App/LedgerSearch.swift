@@ -141,7 +141,7 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
             UIAction(title: "选择月份…", image: UIImage(systemName: "calendar")) { [weak self] _ in
                 guard let self else { return }
                 self.field.resignFirstResponder()
-                let chooser = MonthChooser(selected: self.query.month ?? self.homeMonth) { [weak self] in self?.setMonth($0) }
+                let chooser = PeriodChooser(selected: self.query.month ?? self.homeMonth) { [weak self] in self?.setMonth($0) }
                 let navigation = UINavigationController(rootViewController: chooser)
                 self.presentFullScreen(navigation)
             }

@@ -100,6 +100,26 @@ actor LedgerStore {
         try search(LedgerQuery(month: month))
     }
 
+    func annualReport(for date: Date) throws -> AnnualReport {
+        try Task.checkCancellation()
+        guard let range = Calendar.ledger.dateInterval(of: .year, for: date) else { throw LedgerError.storage }
+        // Group in WCDB so the summary never loads a year's worth of individual receipts.
+        let statement = StatementSelect()
+            .select(Key.direction, Key.category, Key.cents.sum(), Key.id.count())
+            .from(Self.table)
+            .where(Key.timestamp >= range.start && Key.timestamp < range.end)
+            .group(by: Key.direction, Key.category)
+            .order(by: Key.cents.sum().asOrder().order(.descending), Key.category.asOrder().order(.ascending))
+        var groups: [Direction: [AnnualReport.Group]] = [:]
+        for row in try connect().getRows(from: statement) {
+            guard let direction = Direction(rawValue: row[0].stringValue),
+                  let category = Category(rawValue: row[1].stringValue) else { throw LedgerError.storage }
+            groups[direction, default: []].append(.init(category: category, cents: row[2].int64Value,
+                                                        count: row[3].intValue))
+        }
+        return AnnualReport(groups: groups)
+    }
+
     func search(_ query: LedgerQuery) throws -> [LedgerEntry] {
         try Task.checkCancellation()
         var conditions: [WCDBSwift.Expression] = []

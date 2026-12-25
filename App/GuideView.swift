@@ -29,6 +29,7 @@ final class GuideView: UIViewController {
             ("tag", "整理「其他」账单", "搜索时将分类选为「其他」。有建议时，点「核对分类建议」，取消勾选不合适的账单后再应用。"),
             ("chart.pie", "查看月支出", "点首页的月支出金额，查看分类占比和商家排行。点分类或商家，可按日期查看每笔支出。"),
             ("calendar", "查看每日收支", "左右滑动首页月支出卡片即可切换月份，点「本月」返回。每天都有收支小计，轻点账单可修改或删除。"),
+            ("calendar.badge.clock", "查看年度账单", "点首页左上角「简记账」→「年度账单」，查看全年总支出、总收入和盈余。点年份可切换，向下滚动可查看各分类的金额、笔数和占比。"),
             ("doc.text", "导入和导出账单", "点左上角「简记账」→「导入数据」，选择微信支付导出的 .xlsx 或 CSV 备份。微信中性交易不计入收支，退款按原流水记入收入。导出的 CSV 包含全部月份，请妥善保管。"),
             ("lock", "你的账本留在本机", "图片在本机识别，不保留原图和完整识别文本。卸载应用可能丢失账单。")
         ]
@@ -46,13 +47,15 @@ final class GuideView: UIViewController {
     @objc private func close() { dismiss(animated: true) }
 }
 
-final class MonthChooser: UIViewController, UIPickerViewDataSource, UIPickerViewDelegate {
+final class PeriodChooser: UIViewController, UIPickerViewDataSource, UIPickerViewDelegate {
+    private let period: LedgerPeriod
     private let selected: Date
     private let complete: (Date) -> Void
     private let picker = UIPickerView()
     private let years: ClosedRange<Int>
 
-    init(selected: Date, complete: @escaping (Date) -> Void) {
+    init(selected: Date, period: LedgerPeriod = .month, complete: @escaping (Date) -> Void) {
+        self.period = period
         self.selected = selected
         self.complete = complete
         let year = Calendar.ledger.component(.year, from: selected)
@@ -64,14 +67,16 @@ final class MonthChooser: UIViewController, UIPickerViewDataSource, UIPickerView
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .canvas
-        title = "选择月份"
+        title = period == .year ? "选择年份" : "选择月份"
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "取消", style: .plain, target: self, action: #selector(close))
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "确定", style: .done, target: self, action: #selector(confirm))
         picker.delegate = self
         picker.dataSource = self
         picker.selectRow(Calendar.ledger.component(.year, from: selected) - years.lowerBound, inComponent: 0, animated: false)
-        picker.selectRow(Calendar.ledger.component(.month, from: selected) - 1, inComponent: 1, animated: false)
-        let today = UIButton.ledger("回到本月") { [weak self] in self?.complete(Date()); self?.close() }
+        if period == .month {
+            picker.selectRow(Calendar.ledger.component(.month, from: selected) - 1, inComponent: 1, animated: false)
+        }
+        let today = UIButton.ledger(period == .year ? "回到今年" : "回到本月") { [weak self] in self?.complete(Date()); self?.close() }
         let stack = UIStackView([picker, today], spacing: 10)
         view.addSubview(stack)
         stack.snp.makeConstraints {
@@ -81,7 +86,7 @@ final class MonthChooser: UIViewController, UIPickerViewDataSource, UIPickerView
         }
     }
 
-    func numberOfComponents(in pickerView: UIPickerView) -> Int { 2 }
+    func numberOfComponents(in pickerView: UIPickerView) -> Int { period == .year ? 1 : 2 }
     func pickerView(_ pickerView: UIPickerView, numberOfRowsInComponent component: Int) -> Int { component == 0 ? years.count : 12 }
     func pickerView(_ pickerView: UIPickerView, titleForRow row: Int, forComponent component: Int) -> String? {
         component == 0 ? "\(row + years.lowerBound) 年" : "\(row + 1) 月"
@@ -89,7 +94,7 @@ final class MonthChooser: UIViewController, UIPickerViewDataSource, UIPickerView
     @objc private func close() { dismiss(animated: true) }
     @objc private func confirm() {
         let year = picker.selectedRow(inComponent: 0) + years.lowerBound
-        let month = picker.selectedRow(inComponent: 1) + 1
+        let month = period == .year ? 1 : picker.selectedRow(inComponent: 1) + 1
         if let date = Calendar.ledger.date(from: DateComponents(year: year, month: month, day: 1)) { complete(date) }
         close()
     }
