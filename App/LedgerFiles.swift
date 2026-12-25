@@ -53,8 +53,8 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
         let export = item("导出数据", detail: "保存全部月份的 CSV 文件", symbol: "square.and.arrow.up") { [weak self] in
             self?.exportCSV()
         }
-        let open = item("导入数据", detail: "选择 CSV 文件并核对账单", symbol: "square.and.arrow.down") { [weak self] in
-            self?.openCSV()
+        let open = item("导入数据", detail: "微信账单（Excel）或 CSV 文件", symbol: "square.and.arrow.down") { [weak self] in
+            self?.openStatement()
         }
         let body = UIStackView([export, open], spacing: 12)
         panel.addSubview(body)
@@ -137,8 +137,9 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
         if active { spinner.startAnimating() } else { spinner.stopAnimating() }
     }
 
-    private func openCSV() {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.commaSeparatedText], asCopy: true)
+    private func openStatement() {
+        let xlsx = UTType(filenameExtension: "xlsx") ?? UTType(importedAs: "org.openxmlformats.spreadsheetml.sheet")
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.commaSeparatedText, xlsx], asCopy: true)
         picker.delegate = self
         parent?.presentFullScreen(picker)
     }
@@ -178,17 +179,17 @@ final class LedgerFiles: UIViewController, UIDocumentPickerDelegate {
         guard let url = urls.first else { return }
         // Wait for Files to finish dismissing before presenting another controller.
         if let transition = controller.transitionCoordinator, controller.isBeingDismissed {
-            if !transition.animate(alongsideTransition: nil, completion: { [weak self] _ in self?.readCSV(url) }) {
-                readCSV(url)
+            if !transition.animate(alongsideTransition: nil, completion: { [weak self] _ in self?.readStatement(url) }) {
+                readStatement(url)
             }
         } else if controller.presentingViewController != nil {
-            controller.dismiss(animated: true) { [weak self] in self?.readCSV(url) }
+            controller.dismiss(animated: true) { [weak self] in self?.readStatement(url) }
         } else {
-            readCSV(url)
+            readStatement(url)
         }
     }
 
-    private func readCSV(_ url: URL) {
+    private func readStatement(_ url: URL) {
         busy(true)
         Task {
             defer { busy(false) }
@@ -233,7 +234,7 @@ final class CSVPreview: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "导入数据"
+        title = preview.weChat == nil ? "导入数据" : "微信支付账单"
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "取消", style: .plain, target: self, action: #selector(cancel))
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "确认导入", style: .done, target: self, action: #selector(save))
         navigationItem.rightBarButtonItem?.isEnabled = !preview.entries.isEmpty
@@ -245,16 +246,38 @@ final class CSVPreview: UITableViewController {
         let totals = TotalsView()
         totals.update(LedgerTotals(preview.entries))
         let count = UILabel("待导入 \(preview.entries.count) 笔", size: 23, weight: .bold)
-        let message = preview.entries.isEmpty ? "全部记录已存在，无需导入。" : "只新增账单，已有记录不会被覆盖。"
-        let stack = UIStackView([UILabel(filename, size: 14, color: .secondaryLabel), count, totals,
-                                 UILabel("跳过 \(preview.skipped) 笔重复记录", size: 14, color: .action),
-                                 UILabel(message, size: 14, color: .secondaryLabel, lines: 0)], spacing: 10)
-        stack.alignment = .leading
+        let stack = UIStackView([UILabel(filename, size: 14, color: .secondaryLabel), count, totals], spacing: 10)
+        if let statement = preview.weChat {
+            let neutral = "中性交易 \(statement.neutralCount) 笔（¥\(Money.string(statement.neutralCents))）不计收支。"
+            let refund = "原账单含 \(statement.refunds) 笔退款收入，原支出保留。"
+            stack.addArrangedSubview(UILabel(neutral + refund, size: 14, color: .secondaryLabel, lines: 0))
+        }
+        if preview.skipped > 0 {
+            stack.addArrangedSubview(UILabel("跳过 \(preview.skipped) 笔重复记录", size: 14, color: .action))
+        }
+        let message: String
+        if preview.entries.isEmpty {
+            message = "没有可新增的收支记录。"
+        } else if preview.weChat != nil {
+            message = "按微信交易单号防重。手动或图片记过的账单可能重复，请核对。"
+        } else {
+            message = "只新增账单，已有记录不会被覆盖。"
+        }
+        stack.addArrangedSubview(UILabel(message, size: 14, color: .secondaryLabel, lines: 0))
         let header = UIView()
         header.addSubview(stack)
-        stack.snp.makeConstraints { $0.horizontalEdges.equalToSuperview().inset(22); $0.top.equalToSuperview().inset(18) }
-        totals.snp.makeConstraints { $0.width.lessThanOrEqualTo(stack) }
-        header.frame.size = CGSize(width: tableView.bounds.width, height: 170)
+        stack.snp.makeConstraints { $0.edges.equalToSuperview().inset(UIEdgeInsets(top: 18, left: 22, bottom: 12, right: 22)) }
+        tableView.tableHeaderView = header
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard let header = tableView.tableHeaderView else { return }
+        let target = CGSize(width: tableView.bounds.width, height: UIView.layoutFittingCompressedSize.height)
+        let size = header.systemLayoutSizeFitting(target, withHorizontalFittingPriority: .required,
+                                                  verticalFittingPriority: .fittingSizeLevel)
+        guard header.frame.size != size else { return }
+        header.frame.size = size
         tableView.tableHeaderView = header
     }
 

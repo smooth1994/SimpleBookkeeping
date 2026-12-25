@@ -10,6 +10,17 @@ enum Category: String, CaseIterable, Codable {
     case leisure = "娱乐", health = "医疗", education = "教育", lodging = "住宿"
     case transfer = "转账", redPacket = "红包", salary = "工资", refund = "退款", other = "其他"
 
+    /// Most frequent first, breaking ties by the most recent use.
+    static func shortcuts(for direction: Direction, recent: [Category]) -> [Category] {
+        let defaults: [Category] = direction == .expense
+            ? [.dining, .transit, .shopping, .daily] : [.salary, .transfer, .redPacket, .refund]
+        let uses = Dictionary(grouping: recent.indices.filter { recent[$0] != .other }) { recent[$0] }
+        let ranked = uses.sorted { a, b in
+            a.value.count == b.value.count ? a.value[0] < b.value[0] : a.value.count > b.value.count
+        }.map(\.key)
+        return Array((ranked + defaults.filter { !ranked.contains($0) }).prefix(4))
+    }
+
     var symbol: String {
         switch self {
         case .dining: return "fork.knife"
@@ -149,6 +160,12 @@ struct LedgerEntry: Identifiable, Codable, Equatable {
     var fingerprint: String?
     var createdAt = Date()
 
+    /// A repeat is a fresh manual draft. Never inherit the source receipt's identity.
+    func repeated(at now: Date = Date()) -> LedgerEntry {
+        LedgerEntry(direction: direction, cents: cents, merchant: merchant, category: category,
+                    date: now, note: note, createdAt: now)
+    }
+
     var suggestedCategory: Category {
         Category.infer(from: merchant, details: [note], direction: direction)
     }
@@ -185,6 +202,18 @@ struct LedgerDay {
 }
 
 enum Money {
+    /// Allow common keypad shorthand and pasted RMB prices only in the editor.
+    static func inputCents(_ input: String) -> Int64? {
+        var text = input.folding(options: .widthInsensitive, locale: Locale(identifier: "zh_CN"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.first == "¥" { text.removeFirst() }
+        if text.last == "元" { text.removeLast() }
+        text = text.trimmingCharacters(in: .whitespaces)
+        if text.hasPrefix(".") { text = "0" + text }
+        if text.hasSuffix(".") { text += "0" }
+        return cents(text)
+    }
+
     // Keep amounts in fen, including while parsing and adding up monthly totals.
     static func cents(_ input: String) -> Int64? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)

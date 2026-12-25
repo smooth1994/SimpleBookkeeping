@@ -174,6 +174,11 @@ final class ExpenseReportController: UITableViewController {
         return cell
     }
 
+    override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
+        guard filter != nil else { return nil }
+        return repeatActions(for: days[path.section].entries[path.row]) { [weak self] _ in self?.onChange() }
+    }
+
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
         tableView.deselectRow(at: path, animated: true)
         if filter == nil {

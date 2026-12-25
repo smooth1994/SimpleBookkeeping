@@ -19,12 +19,22 @@ final class EntryEditor: UIViewController {
     private let date = UIDatePicker()
     private let category = UIButton(type: .system)
     private let scroll = UIScrollView()
+    private var shortcuts: CategoryShortcuts?
+    private var isManual: Bool { !updatingEntry && !draftOnly && review == nil }
+    private var selectedDirection: Direction { direction.selectedSegmentIndex == 0 ? .expense : .income }
+    private var lastSaved: LedgerEntry?
+    private var savedCount = 0
+    private var saving = false
+    private let quickDate = UIButton(type: .system)
+    private var dateChosen = false
+    private var original: LedgerEntry
 
     init(entry: LedgerEntry, editing: Bool = false, draftOnly: Bool = false, review: Review? = nil,
          store: LedgerStore = .shared, onCancel: @escaping () -> Void, onSaved: @escaping (LedgerEntry) -> Void,
          onDeleted: (() -> Void)? = nil) {
         self.store = store
         self.entry = entry
+        self.original = entry
         self.updatingEntry = editing
         self.autoCategorize = !editing && entry.category == .other
         self.draftOnly = draftOnly
@@ -42,20 +52,32 @@ final class EntryEditor: UIViewController {
         view.tintColor = .action
         title = updatingEntry ? "编辑账单" : (review == nil ? "手动记账" : "核对账单")
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "取消", style: .plain, target: self, action: #selector(cancel))
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: draftOnly ? "完成" : "保存", style: .done, target: self, action: #selector(save))
+        if isManual, entry.cents > 0 { title = "再记一笔" }
+        if !isManual {
+            navigationItem.rightBarButtonItem = UIBarButtonItem(title: draftOnly ? "完成" : "保存", style: .done, target: self, action: #selector(save))
+        }
         scroll.keyboardDismissMode = .interactive
         view.addSubview(scroll)
         scroll.snp.makeConstraints {
-            $0.top.leading.trailing.equalTo(view.safeAreaLayoutGuide)
-            $0.bottom.equalTo(view.keyboardLayoutGuide.snp.top)
+            $0.top.equalTo(view.safeAreaLayoutGuide)
+            $0.centerX.equalToSuperview()
+            $0.width.equalTo(view.safeAreaLayoutGuide).priority(999)
+            $0.width.lessThanOrEqualTo(660)
         }
-        let stack = UIStackView([], spacing: 18)
+        if isManual {
+            addSaveActions()
+        } else {
+            scroll.snp.makeConstraints { $0.bottom.equalTo(view.keyboardLayoutGuide.snp.top) }
+        }
+        let stack = UIStackView([], spacing: isManual ? 12 : 18)
         scroll.addSubview(stack)
         stack.snp.makeConstraints {
-            $0.edges.equalTo(scroll.contentLayoutGuide).inset(20)
+            $0.horizontalEdges.equalTo(scroll.contentLayoutGuide).inset(20)
+            $0.verticalEdges.equalTo(scroll.contentLayoutGuide).inset(isManual ? 10 : 20)
             $0.width.equalTo(scroll.frameLayoutGuide).offset(-40)
         }
         if let review { stack.addArrangedSubview(reviewCard(review)) }
+        direction.accessibilityIdentifier = "entryDirection"
         direction.selectedSegmentIndex = entry.direction == .expense ? 0 : 1
         amount.placeholder = "0.00"
         amount.text = entry.cents > 0 ? Money.string(entry.cents, grouped: false) : nil
@@ -70,26 +92,50 @@ final class EntryEditor: UIViewController {
         symbol.setContentHuggingPriority(.required, for: .horizontal)
         let money = UIStackView([symbol, amount], axis: .horizontal, spacing: 10)
         money.alignment = .center
-        stack.addArrangedSubview(card([direction, money], spacing: 18))
+        let main = card([direction, money], spacing: isManual ? 12 : 18)
+        stack.addArrangedSubview(main)
         merchant.accessibilityIdentifier = "entryMerchant"
+        merchant.accessibilityLabel = "商家或对方"
         merchant.text = entry.merchant
         merchant.placeholder = "选填"
         merchant.textAlignment = .right
+        note.accessibilityIdentifier = "entryNote"
+        note.accessibilityLabel = "备注"
         note.text = entry.note
         note.placeholder = "添加备注（选填）"
+        date.accessibilityIdentifier = "entryDate"
         date.date = entry.date
         date.datePickerMode = .dateAndTime
         date.preferredDatePickerStyle = .compact
         date.locale = Locale(identifier: "zh_CN")
         date.calendar = .ledger
+        original.date = date.date
         merchant.addTarget(self, action: #selector(suggestCategory), for: .editingChanged)
         note.addTarget(self, action: #selector(suggestCategory), for: .editingChanged)
-        direction.addTarget(self, action: #selector(suggestCategory), for: .valueChanged)
+        direction.addTarget(self, action: #selector(directionChanged), for: .valueChanged)
         category.accessibilityIdentifier = "entryCategory"
         category.showsMenuAsPrimaryAction = true
-        category.contentHorizontalAlignment = .trailing
+        if !isManual { category.contentHorizontalAlignment = .trailing }
+        var details = [row("商家 / 对方", merchant)]
+        if isManual {
+            let choices = CategoryShortcuts(menu: category, store: store)
+            choices.onSelect = { [weak self] in self?.chooseCategory($0) }
+            shortcuts = choices
+            main.addArrangedSubview(choices)
+            quickDate.accessibilityIdentifier = "quickDate"
+            quickDate.addTarget(self, action: #selector(switchDay), for: .touchUpInside)
+            date.addTarget(self, action: #selector(dateChanged), for: .valueChanged)
+            updateQuickDate()
+            let time = UIStackView([quickDate, date], axis: .horizontal, spacing: 4)
+            time.alignment = .center
+            quickDate.snp.makeConstraints { $0.width.greaterThanOrEqualTo(44); $0.height.equalTo(44) }
+            details.append(time)
+        } else {
+            details += [row("分类", category), row("时间", date)]
+        }
         configureMenu()
-        stack.addArrangedSubview(card([row("商家 / 对方", merchant), row("分类", category), row("时间", date), note], spacing: 15))
+        details.append(note)
+        stack.addArrangedSubview(card(details, spacing: isManual ? 10 : 15))
         if onDeleted != nil {
             let button = UIButton(type: .system)
             button.setTitle("删除这笔账", for: .normal)
@@ -98,11 +144,15 @@ final class EntryEditor: UIViewController {
             stack.addArrangedSubview(card([button]))
         }
         for field in [amount, merchant, note] {
-            let bar = UIToolbar()
-            bar.items = [UIBarButtonItem(systemItem: .flexibleSpace),
-                         UIBarButtonItem(title: "完成", style: .done, target: self, action: #selector(endTyping))]
-            bar.sizeToFit()
-            field.inputAccessoryView = bar
+            if !isManual {
+                let bar = UIToolbar()
+                bar.items = [UIBarButtonItem(systemItem: .flexibleSpace),
+                             UIBarButtonItem(title: "完成", style: .done, target: self, action: #selector(endTyping))]
+                bar.sizeToFit()
+                field.inputAccessoryView = bar
+            } else {
+                field.addTarget(self, action: #selector(didEndTyping), for: .editingDidEnd)
+            }
             field.addTarget(self, action: #selector(endTyping), for: .editingDidEndOnExit)
             field.addTarget(self, action: #selector(reveal(_:)), for: .editingDidBegin)
             field.clearButtonMode = .whileEditing
@@ -114,23 +164,76 @@ final class EntryEditor: UIViewController {
         if !updatingEntry, review == nil, amount.text?.isEmpty == true { amount.becomeFirstResponder() }
     }
 
+    private func addSaveActions() {
+        let next = UIButton.ledger("保存并继续", primary: false) { [weak self] in self?.submit(continuing: true) }
+        let save = UIButton.ledger("保存", icon: "checkmark") { [weak self] in self?.save() }
+        next.accessibilityIdentifier = "saveAndContinue"
+        save.accessibilityIdentifier = "saveEntry"
+        let actions = UIStackView([next, save], axis: .horizontal, spacing: 12)
+        actions.distribution = .fillEqually
+        view.addSubview(actions)
+        actions.snp.makeConstraints {
+            $0.horizontalEdges.equalTo(scroll).inset(20)
+            $0.top.equalTo(scroll.snp.bottom).offset(10)
+            $0.bottom.equalTo(view.keyboardLayoutGuide.snp.top).offset(-10)
+        }
+    }
+
+    private func updateQuickDate() {
+        let today = Calendar.ledger.isDateInToday(date.date)
+        quickDate.setTitle(today ? "改为昨天" : "改为今天", for: .normal)
+        quickDate.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        quickDate.titleLabel?.adjustsFontSizeToFitWidth = true
+        quickDate.titleLabel?.minimumScaleFactor = 0.8
+        quickDate.contentHorizontalAlignment = .leading
+    }
+
+    @objc private func switchDay() {
+        let calendar = Calendar.ledger
+        let offset = calendar.isDateInToday(date.date) ? -1 : 0
+        let time = calendar.dateComponents([.hour, .minute, .second], from: date.date)
+        guard let day = calendar.date(byAdding: .day, value: offset, to: Date()),
+              let value = calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0,
+                                        second: time.second ?? 0, of: day) else { return }
+        date.date = value
+        dateChanged()
+    }
+
+    @objc private func dateChanged() {
+        dateChosen = true
+        updateQuickDate()
+    }
+
+    @objc private func directionChanged() {
+        suggestCategory()
+        shortcuts?.update(direction: selectedDirection, selected: entry.category)
+    }
+
     @objc private func suggestCategory() {
         guard autoCategorize, merchant.markedTextRange == nil, note.markedTextRange == nil else { return }
         let suggested = Category.infer(from: merchant.text ?? "", details: [note.text ?? ""],
-                                       direction: direction.selectedSegmentIndex == 0 ? .expense : .income)
+                                       direction: selectedDirection)
         guard entry.category != suggested else { return }
         entry.category = suggested
         configureMenu()
     }
 
+    private func chooseCategory(_ item: Category) {
+        autoCategorize = false
+        entry.category = item
+        configureMenu()
+    }
+
     private func configureMenu() {
-        category.setTitle(entry.category.rawValue + "  ⌄", for: .normal)
+        if let shortcuts {
+            shortcuts.update(direction: selectedDirection, selected: entry.category)
+        } else {
+            category.setTitle(entry.category.rawValue + "  ⌄", for: .normal)
+        }
         category.menu = UIMenu(children: Category.allCases.map { item in
             UIAction(title: item.rawValue, image: UIImage(systemName: item.symbol),
                      state: item == entry.category ? .on : .off) { [weak self] _ in
-                self?.autoCategorize = false
-                self?.entry.category = item
-                self?.configureMenu()
+                self?.chooseCategory(item)
             }
         })
     }
@@ -138,7 +241,8 @@ final class EntryEditor: UIViewController {
     private func card(_ children: [UIView], spacing: CGFloat = 10) -> UIStackView {
         let stack = UIStackView(children, spacing: spacing)
         stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 17, leading: 16, bottom: 17, trailing: 16)
+        let inset: CGFloat = isManual ? 14 : 17
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: inset, leading: 16, bottom: inset, trailing: 16)
         stack.backgroundColor = .paper
         stack.layer.cornerRadius = 18
         return stack
@@ -179,9 +283,33 @@ final class EntryEditor: UIViewController {
         presentFullScreen(UINavigationController(rootViewController: screen))
     }
 
-    @objc private func cancel() { onCancel() }
+    private func finish() {
+        if let lastSaved { onSaved(lastSaved) } else { onCancel() }
+    }
+
+    @objc private func cancel() {
+        guard !saving else { return }
+        let text = amount.text ?? ""
+        let sameAmount = original.cents == 0 ? text.isEmpty : Money.inputCents(text) == original.cents
+        guard !sameAmount || merchant.text != original.merchant || note.text != original.note ||
+              selectedDirection != original.direction || date.date != original.date || entry.category != original.category
+        else { finish(); return }
+        let alert = UIAlertController(title: "放弃未保存的内容？",
+                                      message: lastSaved == nil ? nil : "之前保存的账单会保留。", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "继续填写", style: .cancel))
+        alert.addAction(UIAlertAction(title: "放弃", style: .destructive) { [weak self] _ in self?.finish() })
+        present(alert, animated: true)
+    }
+
+    @objc private func didEndTyping() { navigationItem.rightBarButtonItem = nil }
     @objc private func endTyping() { view.endEditing(true) }
     @objc private func reveal(_ field: UITextField) {
+        if isManual {
+            let hide = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"),
+                                       style: .plain, target: self, action: #selector(endTyping))
+            hide.accessibilityLabel = "收起键盘"
+            navigationItem.rightBarButtonItem = hide
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             guard let self, field.isFirstResponder else { return }
             let rect = field.convert(field.bounds, to: self.scroll).insetBy(dx: 0, dy: -18)
@@ -189,20 +317,27 @@ final class EntryEditor: UIViewController {
         }
     }
 
-    @objc private func save() {
-        guard let cents = Money.cents(amount.text ?? "") else { showError(LedgerError.invalidAmount); return }
+    @objc private func save() { submit(continuing: false) }
+
+    private func submit(continuing: Bool) {
+        guard !saving else { return }
+        guard let cents = Money.inputCents(amount.text ?? "") else {
+            showError(LedgerError.invalidAmount) { [weak self] in self?.amount.becomeFirstResponder() }
+            return
+        }
         entry.cents = cents
         entry.merchant = (merchant.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         entry.note = note.text ?? ""
         entry.date = date.date
-        entry.direction = direction.selectedSegmentIndex == 0 ? .expense : .income
+        entry.direction = selectedDirection
         if draftOnly { onSaved(entry); return }
         setBusy(true)
         Task {
             defer { setBusy(false) }
             do {
                 switch try await store.save(entry, editing: updatingEntry) {
-                case .saved(let saved): onSaved(saved)
+                case .saved(let saved):
+                    if continuing { startNext(after: saved) } else { onSaved(saved) }
                 case .duplicate(let existing): onSaved(existing)
                 case .similar: break // Only automatic saves check for similar records.
                 }
@@ -210,7 +345,28 @@ final class EntryEditor: UIViewController {
         }
     }
 
+    private func startNext(after saved: LedgerEntry) {
+        lastSaved = saved
+        savedCount += 1
+        entry = LedgerEntry(direction: saved.direction, date: dateChosen ? saved.date : Date())
+        original = entry
+        autoCategorize = true
+        amount.text = ""
+        merchant.text = ""
+        note.text = ""
+        date.date = entry.date
+        original.date = date.date
+        updateQuickDate()
+        configureMenu()
+        title = "已记 \(savedCount) 笔"
+        navigationItem.leftBarButtonItem?.title = "完成"
+        scroll.setContentOffset(.zero, animated: false)
+        amount.becomeFirstResponder()
+        UIAccessibility.post(notification: .announcement, argument: "已保存 " + saved.signedAmount + "，请填写下一笔")
+    }
+
     private func setBusy(_ busy: Bool) {
+        saving = busy
         navigationController?.isModalInPresentation = busy
         navigationController?.view.isUserInteractionEnabled = !busy
     }

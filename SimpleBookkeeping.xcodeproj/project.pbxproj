@@ -16,12 +16,14 @@
 		04EC305330DBF20F00ED6DFC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04EC304430DBF20F00ED6DFC /* Assets.xcassets */; };
 		04EC305930DBF21100ED6DFC /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305630DBF21100ED6DFC /* ShareViewController.swift */; };
 		04EC306130DBF21500ED6DFC /* EntryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305A30DBF21500ED6DFC /* EntryEditor.swift */; };
+		B501306130DBF21500ED6DFC /* CategoryShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */; };
 		04EC306230DBF21500ED6DFC /* LedgerEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305B30DBF21500ED6DFC /* LedgerEntry.swift */; };
 		04EC306330DBF21500ED6DFC /* LedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305C30DBF21500ED6DFC /* LedgerStore.swift */; };
 		04EC306430DBF21500ED6DFC /* ReceiptParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305D30DBF21500ED6DFC /* ReceiptParser.swift */; };
 		04EC306530DBF21500ED6DFC /* ReceiptScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305E30DBF21500ED6DFC /* ReceiptScanner.swift */; };
 		04EC306630DBF21500ED6DFC /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305F30DBF21500ED6DFC /* Style.swift */; };
 		04EC306730DBF21500ED6DFC /* EntryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305A30DBF21500ED6DFC /* EntryEditor.swift */; };
+		B501306730DBF21500ED6DFC /* CategoryShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */; };
 		04EC306830DBF21500ED6DFC /* LedgerEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305B30DBF21500ED6DFC /* LedgerEntry.swift */; };
 		04EC306930DBF21500ED6DFC /* LedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305C30DBF21500ED6DFC /* LedgerStore.swift */; };
 		04EC306A30DBF21500ED6DFC /* ReceiptParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EC305D30DBF21500ED6DFC /* ReceiptParser.swift */; };
@@ -34,12 +36,17 @@
 		B490306130DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		B490306730DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		CB11305030DBF20F00ED6DFC /* LedgerCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB11304930DBF20F00ED6DFC /* LedgerCSV.swift */; };
+		B504305030DBF20F00ED6DFC /* SpreadsheetReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B504304930DBF20F00ED6DFC /* SpreadsheetReader.swift */; };
+		B503305030DBF20F00ED6DFC /* WeChatStatement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B503304930DBF20F00ED6DFC /* WeChatStatement.swift */; };
 		CB12305030DBF20F00ED6DFC /* LedgerFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB12304930DBF20F00ED6DFC /* LedgerFiles.swift */; };
 		CB13307030DBF21700ED6DFC /* LedgerCSVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB13306D30DBF21700ED6DFC /* LedgerCSVTests.swift */; };
+		B505307030DBF21700ED6DFC /* WeChatStatementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B505306D30DBF21700ED6DFC /* WeChatStatementTests.swift */; };
 		DA82305030DBF20F00ED6DFC /* LedgerSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */; };
 		DA83307030DBF21700ED6DFC /* LedgerSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */; };
+		B502307030DBF21700ED6DFC /* ManualEntryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */; };
 		E901305030DBF20F00ED6DFC /* ExpenseReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E901304930DBF20F00ED6DFC /* ExpenseReport.swift */; };
 		FD853040DB721DCE6FCBEE95 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */; };
+		B50600000000000000000001 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = B50600000000000000000002 /* ZIPFoundation */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +71,7 @@
 		04EC305530DBF21100ED6DFC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		04EC305630DBF21100ED6DFC /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		04EC305A30DBF21500ED6DFC /* EntryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryEditor.swift; sourceTree = "<group>"; };
+		B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryShortcuts.swift; sourceTree = "<group>"; };
 		04EC305B30DBF21500ED6DFC /* LedgerEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerEntry.swift; sourceTree = "<group>"; };
 		04EC305C30DBF21500ED6DFC /* LedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerStore.swift; sourceTree = "<group>"; };
 		04EC305D30DBF21500ED6DFC /* ReceiptParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptParser.swift; sourceTree = "<group>"; };
@@ -85,10 +93,14 @@
 		AA2000000000000000000005 /* Ledger.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ledger.entitlements; sourceTree = "<group>"; };
 		B490305A30DBF21500ED6DFC /* BatchReviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchReviewController.swift; sourceTree = "<group>"; };
 		CB11304930DBF20F00ED6DFC /* LedgerCSV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerCSV.swift; sourceTree = "<group>"; };
+		B504304930DBF20F00ED6DFC /* SpreadsheetReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadsheetReader.swift; sourceTree = "<group>"; };
+		B503304930DBF20F00ED6DFC /* WeChatStatement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeChatStatement.swift; sourceTree = "<group>"; };
 		CB12304930DBF20F00ED6DFC /* LedgerFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerFiles.swift; sourceTree = "<group>"; };
 		CB13306D30DBF21700ED6DFC /* LedgerCSVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerCSVTests.swift; sourceTree = "<group>"; };
+		B505306D30DBF21700ED6DFC /* WeChatStatementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeChatStatementTests.swift; sourceTree = "<group>"; };
 		DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSearch.swift; sourceTree = "<group>"; };
 		DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSearchTests.swift; sourceTree = "<group>"; };
+		B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualEntryTests.swift; sourceTree = "<group>"; };
 		E855B60231EFD66A4E650B57 /* Pods_LedgerDependencies_SimpleBookkeepingShare.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_LedgerDependencies_SimpleBookkeepingShare.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		E901304930DBF20F00ED6DFC /* ExpenseReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpenseReport.swift; sourceTree = "<group>"; };
 		F970DCAD475C5271A7D13522 /* Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig"; path = "Target Support Files/Pods-LedgerDependencies-SimpleBookkeeping/Pods-LedgerDependencies-SimpleBookkeeping.release.xcconfig"; sourceTree = "<group>"; };
@@ -99,6 +111,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B50600000000000000000001 /* ZIPFoundation in Frameworks */,
 				3E235A6A1E7E669B744AEEB1 /* Pods_LedgerDependencies_SimpleBookkeeping.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -135,6 +148,8 @@
 				DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */,
 				CB12304930DBF20F00ED6DFC /* LedgerFiles.swift */,
 				CB11304930DBF20F00ED6DFC /* LedgerCSV.swift */,
+				B504304930DBF20F00ED6DFC /* SpreadsheetReader.swift */,
+				B503304930DBF20F00ED6DFC /* WeChatStatement.swift */,
 				04EC304A30DBF20F00ED6DFC /* LedgerViews.swift */,
 				04EC304B30DBF20F00ED6DFC /* PhotoPicker.swift */,
 			);
@@ -155,6 +170,7 @@
 			children = (
 				B490305A30DBF21500ED6DFC /* BatchReviewController.swift */,
 				04EC305A30DBF21500ED6DFC /* EntryEditor.swift */,
+				B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */,
 				04EC305B30DBF21500ED6DFC /* LedgerEntry.swift */,
 				04EC305C30DBF21500ED6DFC /* LedgerStore.swift */,
 				04EC305D30DBF21500ED6DFC /* ReceiptParser.swift */,
@@ -169,7 +185,9 @@
 			children = (
 				04EC306D30DBF21700ED6DFC /* LedgerStoreTests.swift */,
 				DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */,
+				B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */,
 				CB13306D30DBF21700ED6DFC /* LedgerCSVTests.swift */,
+				B505306D30DBF21700ED6DFC /* WeChatStatementTests.swift */,
 				04EC306E30DBF21700ED6DFC /* ReceiptParserTests.swift */,
 			);
 			path = Tests;
@@ -249,6 +267,9 @@
 			dependencies = (
 			);
 			name = SimpleBookkeeping;
+			packageProductDependencies = (
+				B50600000000000000000002 /* ZIPFoundation */,
+			);
 			productName = SimpleBookkeeping;
 			productReference = AA2000000000000000000001 /* SimpleBookkeeping.app */;
 			productType = "com.apple.product-type.application";
@@ -323,6 +344,9 @@
 			mainGroup = AA4000000000000000000001;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AA4000000000000000000002 /* Products */;
+			packageReferences = (
+				B50600000000000000000003 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -477,6 +501,7 @@
 				04EC304D30DBF20F00ED6DFC /* GuideView.swift in Sources */,
 				B490306730DBF21500ED6DFC /* BatchReviewController.swift in Sources */,
 				04EC306730DBF21500ED6DFC /* EntryEditor.swift in Sources */,
+				B501306730DBF21500ED6DFC /* CategoryShortcuts.swift in Sources */,
 				04EC306830DBF21500ED6DFC /* LedgerEntry.swift in Sources */,
 				04EC306930DBF21500ED6DFC /* LedgerStore.swift in Sources */,
 				04EC306A30DBF21500ED6DFC /* ReceiptParser.swift in Sources */,
@@ -489,6 +514,8 @@
 				DA82305030DBF20F00ED6DFC /* LedgerSearch.swift in Sources */,
 				CB12305030DBF20F00ED6DFC /* LedgerFiles.swift in Sources */,
 				CB11305030DBF20F00ED6DFC /* LedgerCSV.swift in Sources */,
+				B504305030DBF20F00ED6DFC /* SpreadsheetReader.swift in Sources */,
+				B503305030DBF20F00ED6DFC /* WeChatStatement.swift in Sources */,
 				04EC305130DBF20F00ED6DFC /* LedgerViews.swift in Sources */,
 				04EC305230DBF20F00ED6DFC /* PhotoPicker.swift in Sources */,
 			);
@@ -501,6 +528,7 @@
 				04EC305930DBF21100ED6DFC /* ShareViewController.swift in Sources */,
 				B490306130DBF21500ED6DFC /* BatchReviewController.swift in Sources */,
 				04EC306130DBF21500ED6DFC /* EntryEditor.swift in Sources */,
+				B501306130DBF21500ED6DFC /* CategoryShortcuts.swift in Sources */,
 				04EC306230DBF21500ED6DFC /* LedgerEntry.swift in Sources */,
 				04EC306330DBF21500ED6DFC /* LedgerStore.swift in Sources */,
 				04EC306430DBF21500ED6DFC /* ReceiptParser.swift in Sources */,
@@ -515,7 +543,9 @@
 			files = (
 				04EC307030DBF21700ED6DFC /* LedgerStoreTests.swift in Sources */,
 				DA83307030DBF21700ED6DFC /* LedgerSearchTests.swift in Sources */,
+				B502307030DBF21700ED6DFC /* ManualEntryTests.swift in Sources */,
 				CB13307030DBF21700ED6DFC /* LedgerCSVTests.swift in Sources */,
+				B505307030DBF21700ED6DFC /* WeChatStatementTests.swift in Sources */,
 				04EC307130DBF21700ED6DFC /* ReceiptParserTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -567,7 +597,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID)";
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.yolanda.jianjizhang;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -586,7 +615,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(LEDGER_BUNDLE_ID)";
 				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.yolanda.jianjizhang;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -693,6 +721,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B50600000000000000000003 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.9.21;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B50600000000000000000002 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B50600000000000000000003 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AA9000000000000000000001 /* Project object */;
 }

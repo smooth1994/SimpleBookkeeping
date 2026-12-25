@@ -6,6 +6,7 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
     private let store: LedgerStore
     private let onChange: () -> Void
     private var query = LedgerQuery()
+    private var displayedQuery: LedgerQuery?
     private var days: [LedgerDay] = []
     private var searchTask: Task<Void, Never>?
     private let field = UISearchTextField()
@@ -230,8 +231,8 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
         empty.isHidden = !entries.isEmpty
         totals.update(LedgerTotals(entries))
         count.text = "\(entries.count) 笔"
-        table.reloadData()
-        table.setContentOffset(.zero, animated: false)
+        table.reloadLedger(resetPosition: request != displayedQuery)
+        displayedQuery = request
     }
 
     func numberOfSections(in tableView: UITableView) -> Int { days.count }
@@ -248,6 +249,10 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
         let entries = days[path.section].entries
         cell.update(entries[path.row], first: path.row == 0, last: path.row == entries.count - 1)
         return cell
+    }
+
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
+        repeatActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in self?.onChange() }
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {

@@ -5,7 +5,7 @@ final class GuideView: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .canvas
-        title = "如何用图片记账"
+        title = "记账指南"
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "完成", style: .done, target: self, action: #selector(close))
         let scroll = UIScrollView()
         view.addSubview(scroll)
@@ -20,14 +20,16 @@ final class GuideView: UIViewController {
             $0.width.equalTo(scroll.frameLayoutGuide).offset(-48)
         }
         let tips = [
-            ("photo.on.rectangle.angled", "从相册选图", "点「从相册记账」，可同时选择多张支付、收款或账单明细截图，按选图顺序核对。请尽量让金额、交易时间和商家清晰可见。"),
+            ("photo.on.rectangle.angled", "从相册选图", "点「从相册记账」，可同时选择多张支付、收款或账单明细截图，按选图顺序核对。清晰的单张支付凭证可自动入账。请核对金额、交易时间和商家。"),
+            ("plus.square.on.square", "再记一笔", "在首页、搜索结果或支出明细中左滑一笔账，点「再记一笔」。新账单使用当前时间，核对后保存。"),
+            ("pencil", "连续补账", "点「手动记」，选常用分类或点最右侧的图标查看全部分类。点「保存并继续」会记下这一笔，并保留收支方向和手选时间。"),
             ("doc", "从其他 App 打开图片", "在支持「打开方式」的 App 中，选中图片，用「\(Bundle.ledgerDisplayName)」打开并核对后保存。也可以将图片保存到相册后导入。"),
             ("checkmark.circle", "核对多笔账单", "长截图可直接选择，无需裁切。明细截图请保留每笔的商家、带正负号的金额和下方的日期时间。核对推算的年份，点明细可修改，勾选后一起保存。"),
             ("magnifyingglass", "跨月搜索账单", "点账单明细右侧的放大镜，输入商家、备注、分类或金额。用空格组合条件，如「咖啡 15」，还可按月份和收支筛选。"),
             ("tag", "整理「其他」账单", "搜索时将分类选为「其他」。有建议时，点「核对分类建议」，取消勾选不合适的账单后再应用。"),
             ("chart.pie", "查看月支出", "点首页的月支出金额，查看分类占比和商家排行。点分类或商家，可按日期查看每笔支出。"),
-            ("calendar", "查看每日收支", "首页按天汇总支出和收入。清晰的单笔支付凭证会自动入账，美团和转账凭证缺少日期时请对照原图核对。轻点账单可修改或删除。"),
-            ("doc.text", "导入和导出 CSV", "点首页左上角「简记账」。导出包含全部月份，导入前可核对收支和重复记录。CSV 文件未加密，请妥善保管。"),
+            ("calendar", "查看每日收支", "左右滑动首页月支出卡片即可切换月份，点「本月」返回。每天都有收支小计，轻点账单可修改或删除。"),
+            ("doc.text", "导入和导出账单", "点左上角「简记账」→「导入数据」，选择微信支付导出的 .xlsx 或 CSV 备份。微信中性交易不计入收支，退款按原流水记入收入。导出的 CSV 包含全部月份，请妥善保管。"),
             ("lock", "你的账本留在本机", "图片在本机识别，不保留原图和完整识别文本。卸载应用可能丢失账单。")
         ]
         for (symbol, heading, text) in tips {

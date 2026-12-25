@@ -13,6 +13,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     private let count = UILabel("0 笔", size: 15, color: .secondaryLabel)
     private let notice = UIButton(type: .system)
     private var noticeEntry: LedgerEntry?
+    private var hideNotice: Task<Void, Never>?
     private let header = UIView()
     private lazy var empty = EmptyMonth { [weak self] in self?.showHelp() }
 
@@ -50,7 +51,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
             $0.centerY.equalTo(brand)
             $0.height.equalTo(44)
         }
-        let help = UIButton.symbol("questionmark.circle", label: "如何用图片记账", size: 21) { [weak self] in self?.showHelp() }
+        let help = UIButton.symbol("questionmark.circle", label: "记账指南", size: 21) { [weak self] in self?.showHelp() }
         column.addSubview(help)
         help.snp.makeConstraints { $0.centerY.equalTo(brand); $0.trailing.equalToSuperview().inset(11) }
         let footer = makeFooter()
@@ -93,6 +94,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         header.addSubview(summary)
         summary.snp.makeConstraints { $0.top.equalToSuperview().inset(8); $0.horizontalEdges.equalToSuperview().inset(20) }
         summary.onChoose = { [weak self] in self?.chooseMonth() }
+        summary.onToday = { [weak self] in self?.changeMonth(Date()) }
         summary.onShift = { [weak self] direction in
             guard let self, let date = Calendar.ledger.date(byAdding: .month, value: direction, to: self.month) else { return }
             self.changeMonth(date)
@@ -119,7 +121,9 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     }
 
     private func layoutHeader() {
-        let size = CGSize(width: table.bounds.width, height: days.isEmpty ? 556 : 290)
+        let available = table.bounds.height - 290
+        empty.fit(availableHeight: available)
+        let size = CGSize(width: table.bounds.width, height: days.isEmpty ? (available < 250 ? 430 : 556) : 290)
         guard size.width > 0, header.frame.size != size else { return }
         header.frame.size = size
         table.tableHeaderView = header
@@ -128,6 +132,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
     private func makeFooter() -> UIView {
         let album = UIButton.ledger("从相册记账", icon: "photo.on.rectangle.angled") { [weak self] in self?.choosePhoto() }
         let manual = UIButton.ledger("手动记", icon: "plus", primary: false) { [weak self] in self?.showEditor(LedgerEntry()) }
+        manual.accessibilityIdentifier = "manualEntry"
         manual.snp.makeConstraints { $0.width.equalTo(112) }
         let actions = UIStackView([album, manual], axis: .horizontal, spacing: 12)
         let lock = UIImageView(image: UIImage(systemName: "lock.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11)))
@@ -178,7 +183,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
                     }
                 }
                 self.layoutHeader()
-                self.table.reloadData()
+                self.table.reloadLedger()
             } catch {
                 if !Task.isCancelled { self.showError(error) }
             }
@@ -235,7 +240,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
             self?.dismiss(animated: true)
         }, onSaved: { [weak self] saved in
             self?.dismiss(animated: true)
-            self?.saved(saved, message: editing ? "已更新" : "已记账")
+            self?.saved(saved, message: editing ? "已更新" : "已记账", keepPosition: editing)
         }, onDeleted: editing ? { [weak self] in
             self?.dismiss(animated: true)
             self?.notice.isHidden = true
@@ -256,8 +261,12 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         presentFullScreen(UINavigationController(rootViewController: controller))
     }
 
-    func saved(_ entry: LedgerEntry, message: String) {
-        changeMonth(entry.date)
+    func saved(_ entry: LedgerEntry, message: String, keepPosition: Bool = false) {
+        if keepPosition, Calendar.ledger.isDate(entry.date, equalTo: month, toGranularity: .month) {
+            reload()
+        } else {
+            changeMonth(entry.date)
+        }
         showNotice("\(message)  \(entry.signedAmount)    查看 ›", entry: entry)
     }
 
@@ -267,8 +276,12 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         notice.setTitle("✓  \(message)", for: .normal)
         notice.isHidden = false
         UIAccessibility.post(notification: .announcement, argument: notice.currentTitle)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            if self?.noticeEntry == entry { self?.notice.isHidden = true }
+        hideNotice?.cancel()
+        hideNotice = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.notice.isHidden = true
+            self?.noticeEntry = nil
         }
     }
 
@@ -287,6 +300,12 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         let text = date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).month().day().weekday())
         return DayHeader(title: prefix + text, totals: day.totals, width: tableView.bounds.width)
     }
+    func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
+        repeatActions(for: days[path.section].entries[path.row]) { [weak self] in
+            self?.saved($0, message: "已记账")
+        }
+    }
+
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         showEditor(days[indexPath.section].entries[indexPath.row], editing: true)
     }

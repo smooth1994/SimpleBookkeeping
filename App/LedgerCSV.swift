@@ -10,6 +10,7 @@ struct CSVFailure: LocalizedError {
 struct CSVImport {
     let entries: [LedgerEntry]
     let skipped: Int
+    let weChat: WeChatSummary?
 
     func save(to store: LedgerStore) async throws -> [LedgerEntry] {
         try await store.saveBatch(entries, skipExistingIDs: true)
@@ -173,7 +174,11 @@ enum LedgerCSV {
     }
 
     static func preview(_ data: Data, store: LedgerStore) async throws -> CSVImport {
-        let decoded = try decode(data)
+        try await preview(decode(data), store: store)
+    }
+
+    private static func preview(_ decoded: [LedgerEntry], weChat: WeChatSummary? = nil,
+                                store: LedgerStore) async throws -> CSVImport {
         let saved = try await store.search(LedgerQuery())
         var ids = Set(saved.map(\.id))
         var keys = Set(saved.compactMap(\.fingerprint))
@@ -183,13 +188,18 @@ enum LedgerCSV {
             ids.insert(entry.id)
             return true
         }
-        return CSVImport(entries: entries, skipped: decoded.count - entries.count)
+        return CSVImport(entries: entries, skipped: decoded.count - entries.count, weChat: weChat)
     }
 
     static func read(_ url: URL, store: LedgerStore) async throws -> CSVImport {
-        guard url.pathExtension.lowercased() == "csv" else { throw CSVFailure("请选择 .csv 文件。") }
+        let ext = url.pathExtension.lowercased()
+        guard ["csv", "xlsx"].contains(ext) else { throw CSVFailure("请选择 CSV 文件或微信支付账单（.xlsx）。") }
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
+        if ext == "xlsx" {
+            let statement = try WeChatStatement.decode(url)
+            return try await preview(statement.entries, weChat: statement.summary, store: store)
+        }
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         return try await preview(data, store: store)
     }

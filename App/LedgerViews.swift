@@ -7,6 +7,8 @@ final class MonthCard: UIView {
     var onChoose: (() -> Void)?
     var onShift: ((Int) -> Void)?
     private let month = UIButton(type: .system)
+    private let today = UIButton(type: .system)
+    var onToday: (() -> Void)?
     private let expense = UILabel("0.00", size: 43, color: .white)
     private let income = UILabel("¥0.00", size: 18, color: .white)
     private let balance = UILabel("¥0.00", size: 18, color: .white)
@@ -35,7 +37,11 @@ final class MonthCard: UIView {
         config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { input in
             var text = input; text.font = .systemFont(ofSize: 15, weight: .semibold); return text
         }
+        config.contentInsets = .init(top: 6, leading: 10, bottom: 6, trailing: 10)
         month.configuration = config
+        month.accessibilityIdentifier = "selectedMonth"
+        month.titleLabel?.adjustsFontSizeToFitWidth = true
+        month.titleLabel?.minimumScaleFactor = 0.8
         month.addAction(UIAction { [weak self] _ in self?.onChoose?() }, for: .touchUpInside)
         addSubview(month)
         month.snp.makeConstraints { $0.top.equalToSuperview().inset(17); $0.leading.equalToSuperview().inset(22); $0.height.equalTo(33) }
@@ -44,6 +50,24 @@ final class MonthCard: UIView {
         addSubview(next); addSubview(previous)
         next.snp.makeConstraints { $0.trailing.equalToSuperview().inset(14); $0.centerY.equalTo(month) }
         previous.snp.makeConstraints { $0.trailing.equalTo(next.snp.leading); $0.centerY.equalTo(month) }
+        today.setTitle("本月", for: .normal)
+        today.setTitleColor(.white, for: .normal)
+        today.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        today.accessibilityLabel = "回到本月"
+        today.accessibilityIdentifier = "returnToCurrentMonth"
+        today.addAction(UIAction { [weak self] _ in self?.onToday?() }, for: .touchUpInside)
+        addSubview(today)
+        today.snp.makeConstraints {
+            $0.size.equalTo(44)
+            $0.centerY.equalTo(month)
+            $0.trailing.equalTo(previous.snp.leading)
+            $0.leading.greaterThanOrEqualTo(month.snp.trailing)
+        }
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.direction = direction
+            addGestureRecognizer(swipe)
+        }
         let label = UILabel("月支出（元）", size: 15, color: .white.withAlphaComponent(0.85))
         addSubview(label)
         label.snp.makeConstraints { $0.top.equalToSuperview().inset(68); $0.leading.equalTo(month) }
@@ -86,8 +110,13 @@ final class MonthCard: UIView {
     }
     required init?(coder: NSCoder) { fatalError("Use init()") }
 
+    @objc private func swiped(_ gesture: UISwipeGestureRecognizer) {
+        onShift?(gesture.direction == .left ? 1 : -1)
+    }
+
     func update(date: Date, entries: [LedgerEntry]) {
         let calendar = Calendar.ledger
+        today.isHidden = calendar.isDate(date, equalTo: Date(), toGranularity: .month)
         month.setTitle("\(calendar.component(.year, from: date)) 年 \(calendar.component(.month, from: date)) 月", for: .normal)
         let totals = LedgerTotals(entries)
         let balanceCents = totals.income - totals.expense
@@ -125,22 +154,27 @@ final class DayHeader: UIView {
 }
 
 final class EmptyMonth: UIView {
+    private let art = EmptyReceipt()
+
     init(help: @escaping () -> Void) {
         super.init(frame: .zero)
-        let art = EmptyReceipt()
         art.backgroundColor = .clear
-        art.snp.makeConstraints { $0.width.equalTo(150); $0.height.equalTo(116) }
+        art.snp.makeConstraints { $0.width.equalTo(150); $0.height.equalTo(116).priority(999) }
         let button = UIButton(type: .system)
         button.setTitle("  如何用图片记账  ›", for: .normal)
         button.setImage(UIImage(systemName: "questionmark.circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13)), for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
         button.addAction(UIAction { _ in help() }, for: .touchUpInside)
         let stack = UIStackView([art, UILabel("这个月还没有账单", size: 17, weight: .semibold),
-                                 UILabel("选一张支付截图或收支明细，开始记账", size: 15, color: .secondaryLabel), button], spacing: 9)
+                                 UILabel("从相册选图，或点「手动记」添加账单", size: 15, color: .secondaryLabel), button], spacing: 9)
         stack.alignment = .center
         addSubview(stack)
         stack.snp.makeConstraints { $0.edges.equalToSuperview().inset(UIEdgeInsets(top: 28, left: 0, bottom: 20, right: 0)) }
     }
+    func fit(availableHeight: CGFloat) {
+        art.isHidden = availableHeight < 250
+    }
+
     required init?(coder: NSCoder) { fatalError("Use init(help:)") }
 }
 
@@ -216,5 +250,67 @@ extension Category {
         case .refund: return UIColor(rgb: 0x39B3BD)
         case .other: return UIColor(rgb: 0x82948C)
         }
+    }
+}
+
+extension UIViewController {
+    /// Capture the row itself because a refresh may change its index while the actions are visible.
+    func repeatActions(for source: LedgerEntry, store: LedgerStore = .shared,
+                       onSaved: @escaping (LedgerEntry) -> Void) -> UISwipeActionsConfiguration {
+        let action = UIContextualAction(style: .normal, title: "再记一笔") { [weak self] _, _, finish in
+            guard let self, self.presentedViewController == nil else { finish(false); return }
+            finish(true)
+            self.view.endEditing(true)
+            let editor = EntryEditor(entry: source.repeated(), store: store, onCancel: { [weak self] in
+                self?.dismiss(animated: true)
+            }, onSaved: { [weak self] entry in
+                self?.dismiss(animated: true) { [weak self] in self?.confirmRepeat(entry) }
+                onSaved(entry)
+            })
+            self.presentFullScreen(UINavigationController(rootViewController: editor))
+        }
+        action.backgroundColor = .pine
+        let actions = UISwipeActionsConfiguration(actions: [action])
+        actions.performsFirstActionWithFullSwipe = false
+        return actions
+    }
+
+    // A new bill may be outside the active search or report. Home has its own receipt notice.
+    private func confirmRepeat(_ entry: LedgerEntry) {
+        guard let container = navigationController?.view else { return }
+        let day = entry.date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).year().month().day())
+        let message = "已记入 \(day)  \(entry.signedAmount)"
+        let label = UILabel(message, size: 15, weight: .medium, color: .white)
+        label.backgroundColor = .pine
+        label.layer.cornerRadius = 16
+        label.clipsToBounds = true
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.accessibilityIdentifier = "repeatConfirmation"
+        container.addSubview(label)
+        label.snp.makeConstraints {
+            $0.centerX.equalToSuperview()
+            $0.width.equalTo(330).priority(999)
+            $0.width.lessThanOrEqualTo(container.safeAreaLayoutGuide).offset(-40)
+            $0.height.equalTo(48)
+            $0.bottom.equalTo(container.safeAreaLayoutGuide).inset(14)
+        }
+        UIAccessibility.post(notification: .announcement, argument: message)
+        UIView.animate(withDuration: 0.2, delay: 2.5, options: [], animations: {
+            label.alpha = 0
+        }, completion: { _ in label.removeFromSuperview() })
+    }
+}
+
+extension UITableView {
+    func reloadLedger(resetPosition: Bool = false) {
+        let previous = resetPosition ? 0 : contentOffset.y
+        reloadData()
+        guard !isTracking, !isDecelerating else { return }
+        // Let UIKit resolve estimated day headers before restoring the reading position.
+        layoutIfNeeded()
+        let bottom = contentSize.height - bounds.height + adjustedContentInset.bottom
+        let offset = max(-adjustedContentInset.top, min(previous, bottom))
+        setContentOffset(CGPoint(x: 0, y: offset), animated: false)
     }
 }

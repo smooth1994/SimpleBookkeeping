@@ -138,6 +138,14 @@ actor LedgerStore {
         return try rows.map { try $0.entry() }
     }
 
+    func categoryShortcuts(for direction: Direction) throws -> [Category] {
+        let values = try connect().getColumn(on: Key.category, fromTable: Self.table,
+            where: Key.direction == direction.rawValue,
+            orderBy: [Key.timestamp.asOrder().order(.descending), Key.createdAt.asOrder().order(.descending),
+                      Key.id.asOrder().order(.ascending)], limit: 60)
+        return Category.shortcuts(for: direction, recent: values.compactMap { Category(rawValue: $0.stringValue) })
+    }
+
     func existing(fingerprint: String) throws -> LedgerEntry? {
         let row: LedgerRow? = try connect().getObject(fromTable: Self.table, where: Key.fingerprint == fingerprint)
         return try row?.entry()
