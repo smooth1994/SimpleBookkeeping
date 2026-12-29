@@ -34,8 +34,10 @@
 		5432E4B1D14E69BDD397CFCD /* Pods_SimpleBookkeepingTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E82AD5E17914E60A18AB9B9 /* Pods_SimpleBookkeepingTests.framework */; };
 		AAA210000000000000000002 /* AnnualReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA210000000000000000001 /* AnnualReport.swift */; };
 		B30000000000000000000002 /* Budget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000001 /* Budget.swift */; };
+		B40000000000000000000002 /* LedgerCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000001 /* LedgerCalendar.swift */; };
 		B30000000000000000000012 /* BudgetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000011 /* BudgetEditor.swift */; };
 		B30000000000000000000022 /* BudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30000000000000000000021 /* BudgetTests.swift */; };
+		B40000000000000000000022 /* LedgerCalendarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40000000000000000000021 /* LedgerCalendarTests.swift */; };
 		B490306130DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		B490306730DBF21500ED6DFC /* BatchReviewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B490305A30DBF21500ED6DFC /* BatchReviewController.swift */; };
 		B501306130DBF21500ED6DFC /* CategoryShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */; };
@@ -100,8 +102,10 @@
 		AA2000000000000000000005 /* Ledger.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Ledger.entitlements; sourceTree = "<group>"; };
 		AAA210000000000000000001 /* AnnualReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnualReport.swift; sourceTree = "<group>"; };
 		B30000000000000000000001 /* Budget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Budget.swift; sourceTree = "<group>"; };
+		B40000000000000000000001 /* LedgerCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerCalendar.swift; sourceTree = "<group>"; };
 		B30000000000000000000011 /* BudgetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetEditor.swift; sourceTree = "<group>"; };
 		B30000000000000000000021 /* BudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetTests.swift; sourceTree = "<group>"; };
+		B40000000000000000000021 /* LedgerCalendarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerCalendarTests.swift; sourceTree = "<group>"; };
 		B490305A30DBF21500ED6DFC /* BatchReviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchReviewController.swift; sourceTree = "<group>"; };
 		B501305A30DBF21500ED6DFC /* CategoryShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryShortcuts.swift; sourceTree = "<group>"; };
 		B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualEntryTests.swift; sourceTree = "<group>"; };
@@ -158,6 +162,7 @@
 				AAA210000000000000000001 /* AnnualReport.swift */,
 				B30000000000000000000011 /* BudgetEditor.swift */,
 				B30000000000000000000001 /* Budget.swift */,
+				B40000000000000000000001 /* LedgerCalendar.swift */,
 				E901304930DBF20F00ED6DFC /* ExpenseReport.swift */,
 				04EC304930DBF20F00ED6DFC /* LedgerHome.swift */,
 				DA82304930DBF20F00ED6DFC /* LedgerSearch.swift */,
@@ -200,6 +205,7 @@
 			children = (
 				04EC306D30DBF21700ED6DFC /* LedgerStoreTests.swift */,
 				B30000000000000000000021 /* BudgetTests.swift */,
+				B40000000000000000000021 /* LedgerCalendarTests.swift */,
 				DA83306D30DBF21700ED6DFC /* LedgerSearchTests.swift */,
 				B502306D30DBF21700ED6DFC /* ManualEntryTests.swift */,
 				CB13306D30DBF21700ED6DFC /* LedgerCSVTests.swift */,
@@ -532,6 +538,7 @@
 				AAA210000000000000000002 /* AnnualReport.swift in Sources */,
 				B30000000000000000000012 /* BudgetEditor.swift in Sources */,
 				B30000000000000000000002 /* Budget.swift in Sources */,
+				B40000000000000000000002 /* LedgerCalendar.swift in Sources */,
 				E901305030DBF20F00ED6DFC /* ExpenseReport.swift in Sources */,
 				04EC305030DBF20F00ED6DFC /* LedgerHome.swift in Sources */,
 				DA82305030DBF20F00ED6DFC /* LedgerSearch.swift in Sources */,
@@ -566,6 +573,7 @@
 			files = (
 				04EC307030DBF21700ED6DFC /* LedgerStoreTests.swift in Sources */,
 				B30000000000000000000022 /* BudgetTests.swift in Sources */,
+				B40000000000000000000022 /* LedgerCalendarTests.swift in Sources */,
 				DA83307030DBF21700ED6DFC /* LedgerSearchTests.swift in Sources */,
 				B502307030DBF21700ED6DFC /* ManualEntryTests.swift in Sources */,
 				CB13307030DBF21700ED6DFC /* LedgerCSVTests.swift in Sources */,

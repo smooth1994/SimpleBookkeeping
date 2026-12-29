@@ -153,6 +153,7 @@ final class TotalsView: UIStackView {
             let label = UILabel(title, size: 13, color: .secondaryLabel)
             label.setContentCompressionResistancePriority(.required, for: .horizontal)
             amount.fitAmount(14)
+            amount.textAlignment = .right
             let pair = UIStackView([label, amount], axis: .horizontal, spacing: 5)
             pair.alignment = .firstBaseline
             addArrangedSubview(pair)

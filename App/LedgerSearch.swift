@@ -252,7 +252,7 @@ final class LedgerSearch: UIViewController, UITableViewDataSource, UITableViewDe
     }
 
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
-        repeatActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in self?.onChange() }
+        ledgerActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in self?.onChange() }
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {

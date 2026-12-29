@@ -127,8 +127,21 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         search.accessibilityIdentifier = "searchLedger"
         header.addSubview(search)
         search.snp.makeConstraints { $0.centerY.equalTo(label); $0.trailing.equalTo(summary).offset(10) }
+        let calendar = UIButton.symbol("calendar", label: "收支日历") { [weak self] in
+            guard let self else { return }
+            let screen = LedgerCalendarController(month: self.month) { [weak self] in self?.refreshAfterChange() }
+            self.presentFullScreen(UINavigationController(rootViewController: screen))
+        }
+        calendar.accessibilityIdentifier = "ledgerCalendar"
+        header.addSubview(calendar)
+        calendar.snp.makeConstraints { $0.centerY.equalTo(label); $0.trailing.equalTo(search.snp.leading) }
         header.addSubview(count)
-        count.snp.makeConstraints { $0.trailing.equalTo(search.snp.leading).offset(-2); $0.centerY.equalTo(label) }
+        count.adjustsFontSizeToFitWidth = true
+        count.snp.makeConstraints {
+            $0.leading.greaterThanOrEqualTo(label.snp.trailing).offset(6)
+            $0.trailing.equalTo(calendar.snp.leading).offset(-2)
+            $0.centerY.equalTo(label)
+        }
         header.addSubview(empty)
         empty.snp.makeConstraints { $0.horizontalEdges.equalToSuperview(); $0.top.equalTo(label.snp.bottom).offset(12) }
     }
@@ -220,6 +233,13 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         }
     }
 
+    private func refreshAfterChange() {
+        hideNotice?.cancel()
+        noticeEntry = nil
+        notice.isHidden = true
+        reload()
+    }
+
     private func changeMonth(_ date: Date) {
         month = date
         notice.isHidden = true
@@ -237,8 +257,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
 
     private func showSearch() {
         let screen = LedgerSearch(month: month) { [weak self] in
-            self?.notice.isHidden = true
-            self?.reload()
+            self?.refreshAfterChange()
         }
         searchScreen = screen
         let navigation = UINavigationController(rootViewController: screen)
@@ -248,8 +267,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
 
     private func showExpenses(_ report: ExpenseReport) {
         let screen = ExpenseReportController(report: report) { [weak self] in
-            self?.notice.isHidden = true
-            self?.reload()
+            self?.refreshAfterChange()
         }
         let navigation = UINavigationController(rootViewController: screen)
         navigation.view.tintColor = .action
@@ -273,8 +291,7 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
             self?.saved(saved, message: editing ? "已更新" : "已记账", keepPosition: editing)
         }, onDeleted: editing ? { [weak self] in
             self?.dismiss(animated: true)
-            self?.notice.isHidden = true
-            self?.reload()
+            self?.refreshAfterChange()
         } : nil)
         presentFullScreen(UINavigationController(rootViewController: editor))
     }
@@ -331,7 +348,9 @@ final class LedgerHome: UIViewController, UITableViewDataSource, UITableViewDele
         return DayHeader(title: prefix + text, totals: day.totals, width: tableView.bounds.width)
     }
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
-        repeatActions(for: days[path.section].entries[path.row]) { [weak self] in
+        ledgerActions(for: days[path.section].entries[path.row], onDeleted: { [weak self] in
+            self?.refreshAfterChange()
+        }) { [weak self] in
             self?.saved($0, message: "已记账")
         }
     }

@@ -176,7 +176,7 @@ final class ExpenseReportController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
         guard filter != nil else { return nil }
-        return repeatActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in self?.onChange() }
+        return ledgerActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in self?.onChange() }
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {

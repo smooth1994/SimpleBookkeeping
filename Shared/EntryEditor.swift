@@ -30,9 +30,10 @@ final class EntryEditor: UIViewController {
     private var original: LedgerEntry
 
     init(entry: LedgerEntry, editing: Bool = false, draftOnly: Bool = false, review: Review? = nil,
-         store: LedgerStore = .shared, onCancel: @escaping () -> Void, onSaved: @escaping (LedgerEntry) -> Void,
+         store: LedgerStore = .shared, dateChosen: Bool = false, onCancel: @escaping () -> Void, onSaved: @escaping (LedgerEntry) -> Void,
          onDeleted: (() -> Void)? = nil) {
         self.store = store
+        self.dateChosen = dateChosen
         self.entry = entry
         self.original = entry
         self.updatingEntry = editing
@@ -372,9 +373,8 @@ final class EntryEditor: UIViewController {
     }
 
     @objc private func confirmDelete() {
-        let prompt = UIAlertController(title: "删除这笔账？", message: "删除后无法恢复。", preferredStyle: .alert)
-        prompt.addAction(UIAlertAction(title: "取消", style: .cancel))
-        prompt.addAction(UIAlertAction(title: "删除", style: .destructive) { [weak self] _ in
+        guard !saving, onDeleted != nil else { return }
+        presentDeletionPrompt(for: original) { [weak self] in
             guard let self else { return }
             self.setBusy(true)
             Task {
@@ -384,8 +384,18 @@ final class EntryEditor: UIViewController {
                     self.onDeleted?()
                 } catch { self.showError(error) }
             }
-        })
-        presentFullScreen(prompt)
+        }
+    }
+}
+
+extension UIViewController {
+    func presentDeletionPrompt(for entry: LedgerEntry, confirmed: @escaping () -> Void) {
+        let time = entry.date.formatted(.dateTime.locale(Locale(identifier: "zh_CN")).year().month().day().hour().minute())
+        let message = "\(time)\n\(entry.title)  \(entry.signedAmount)\n\n删除后无法恢复。"
+        let prompt = UIAlertController(title: "删除这笔账？", message: message, preferredStyle: .alert)
+        prompt.addAction(UIAlertAction(title: "取消", style: .cancel))
+        prompt.addAction(UIAlertAction(title: "删除", style: .destructive) { _ in confirmed() })
+        present(prompt, animated: true)
     }
 }
 

@@ -210,7 +210,7 @@ final class AnnualCategoryDetailController: UITableViewController {
 
     override func tableView(_ tableView: UITableView,
                             trailingSwipeActionsConfigurationForRowAt path: IndexPath) -> UISwipeActionsConfiguration? {
-        repeatActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in
+        ledgerActions(for: days[path.section].entries[path.row], store: store) { [weak self] _ in
             self?.onChange()
             self?.reload()
         }

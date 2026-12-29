@@ -275,7 +275,8 @@ extension Category {
 
 extension UIViewController {
     /// Capture the row itself because a refresh may change its index while the actions are visible.
-    func repeatActions(for source: LedgerEntry, store: LedgerStore = .shared,
+    func ledgerActions(for source: LedgerEntry, store: LedgerStore = .shared,
+                       onDeleted: (() -> Void)? = nil,
                        onSaved: @escaping (LedgerEntry) -> Void) -> UISwipeActionsConfiguration {
         let action = UIContextualAction(style: .normal, title: "再记一笔") { [weak self] _, _, finish in
             guard let self, self.presentedViewController == nil else { finish(false); return }
@@ -290,7 +291,27 @@ extension UIViewController {
             self.presentFullScreen(UINavigationController(rootViewController: editor))
         }
         action.backgroundColor = .pine
-        let actions = UISwipeActionsConfiguration(actions: [action])
+        var buttons = [action]
+        if let onDeleted {
+            let delete = UIContextualAction(style: .destructive, title: "删除") { [weak self] _, _, finish in
+                // The row must stay in place until both confirmation and the database write succeed.
+                finish(false)
+                guard let self, self.presentedViewController == nil else { return }
+                self.presentDeletionPrompt(for: source) { [weak self] in
+                    guard let self else { return }
+                    self.view.isUserInteractionEnabled = false
+                    Task {
+                        defer { self.view.isUserInteractionEnabled = true }
+                        do {
+                            try await store.delete(source.id)
+                            onDeleted()
+                        } catch { self.showError(error) }
+                    }
+                }
+            }
+            buttons.insert(delete, at: 0)
+        }
+        let actions = UISwipeActionsConfiguration(actions: buttons)
         actions.performsFirstActionWithFullSwipe = false
         return actions
     }
